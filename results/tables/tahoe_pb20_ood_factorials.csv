@@ -1,0 +1,14 @@
+round,cell_line,drug_arm,combo_arm,is_primary_9line_mek,n_profiles,df,drug_mean,ifng_mean,combo_mean,combo_trunc_pct,ifng_trunc_pct,additivity_residual,additivity_p,monotonicity_hsa_delta,monotonicity_hsa_p,additivity_bh_q_all13,monotonicity_hsa_bh_q_all13,mek_9line_additivity_bh_q
+R03,A549,Binimetinib_0.5uM,Combo_Binimetinib+IFNG,True,10,9,0.0628,0.0312,0.1562,0.0,0.0,0.0622,0.061043,0.0704,0.009855,0.149927,0.025623,0.155693
+R03,A549,Afatinib_0.5uM,Combo_Afatinib+IFNG,False,10,9,0.0762,0.0312,0.1986,0.0,0.0,0.0911,0.002856,0.1098,0.000583,0.037128,0.007579,
+R03,A549,Decitabine_0.5uM,Combo_Decitabine+IFNG,False,10,9,0.0384,0.0312,0.0566,0.0,0.0,-0.0131,0.501307,0.0045,0.614559,0.636896,0.829024,
+R03,A549,Erlotinib_0.5uM,Combo_Erlotinib+IFNG,False,10,9,0.1003,0.0312,0.1036,0.0,0.0,-0.0279,0.130269,0.0009,0.960288,0.211687,0.960288,
+R03,LoVo,Binimetinib_0.5uM,Combo_Binimetinib+IFNG,True,10,9,0.1667,0.2199,0.4275,0.0,0.0,0.041,0.354322,0.1902,0.001325,0.511798,0.008499,0.531483
+R03,LoVo,Afatinib_0.5uM,Combo_Afatinib+IFNG,False,10,9,0.1427,0.2199,0.2437,0.0,0.0,-0.1188,0.03432,0.0131,0.637711,0.143565,0.829024,
+R10,COLO205,Binimetinib_0.5uM,Combo_Binimetinib+IFNG,True,10,9,0.4534,0.1663,0.4232,76.7,83.3,-0.1965,0.044174,-0.0302,0.705117,0.143565,0.83332,0.155693
+R10,HT29,Binimetinib_0.5uM,Combo_Binimetinib+IFNG,True,10,9,0.1833,0.1521,0.3575,90.0,93.3,0.0221,0.538912,0.1154,0.018418,0.636896,0.034205,0.692887
+R10,Hs766T,Binimetinib_0.5uM,Combo_Binimetinib+IFNG,True,10,9,0.2347,0.1171,0.5583,93.3,86.7,0.2065,0.116895,0.2742,0.014015,0.211687,0.030366,0.210411
+R10,LOX_IMVI,Trametinib_0.5uM,Combo_Trametinib+IFNG,True,10,9,0.2105,0.056,0.2734,76.7,96.7,0.0069,0.863719,0.0629,0.159518,0.863719,0.259217,0.863719
+R11,HS578T,Binimetinib_0.5uM,Combo_Binimetinib+IFNG,True,10,9,0.0268,0.1885,0.2365,90.0,83.3,0.0212,0.789044,0.0068,0.91852,0.854798,0.960288,0.863719
+R11,KATOIII,Binimetinib_0.5uM,Combo_Binimetinib+IFNG,True,10,9,0.4831,0.115,0.8496,86.7,70.0,0.2516,0.030991,0.3471,0.002289,0.143565,0.008499,0.155693
+R11,SNU423,Binimetinib_0.5uM,Combo_Binimetinib+IFNG,True,10,9,0.6538,0.1358,0.9982,100.0,76.7,0.2085,0.069197,0.3443,0.002615,0.149927,0.008499,0.155693

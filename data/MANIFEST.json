@@ -1,0 +1,365 @@
+{
+  "schema_version": "1.0",
+  "model_id": "google/cellgemma-e4b",
+  "notes": "Raw per-execution model logs, raw control expression matrices, and pure experimental Tahoe-100M DE tables. Zero pre-computed summary or interpretation blocks.",
+  "runs": [
+    {
+      "path": "data/raw/runs/tahoe_r01_a549_screen.json",
+      "decoder": "tahoe",
+      "bytes": 451564,
+      "sha256": "9aead53a5e220726fabe544da55544ae54360b55fd7f1001f867e39c7776db42",
+      "stage_a_records": 300,
+      "stage_b_records": 420,
+      "executed_generations": 720,
+      "scheduled_slots": 720
+    },
+    {
+      "path": "data/raw/runs/tahoe_r02_dose_lovo.json",
+      "decoder": "tahoe",
+      "bytes": 418996,
+      "sha256": "e316aaa7d32dd97172a7a4650f4ad03b37b9a1fd9c572ab39aba3221183f9f48",
+      "records": 660,
+      "executed_generations": 660,
+      "scheduled_slots": 660
+    },
+    {
+      "path": "data/raw/runs/tahoe_r03_factorial_a549_lovo.json",
+      "decoder": "tahoe",
+      "bytes": 286223,
+      "sha256": "4212df04512d2bcd506967849c59e10c6048038029feb65e38a28c04ec1ec24b",
+      "records": 450,
+      "executed_generations": 450,
+      "scheduled_slots": 450
+    },
+    {
+      "path": "data/raw/runs/tahoe_r04_sc_colo205.json",
+      "decoder": "tahoe",
+      "bytes": 190559,
+      "sha256": "ab42ae2e10a8de6e6758e532ebe541ad343b86e62749e70de58c0b25f0bf16a0",
+      "records": 300,
+      "executed_generations": 300,
+      "scheduled_slots": 300
+    },
+    {
+      "path": "data/raw/runs/tahoe_r05_lowdose.json",
+      "decoder": "tahoe",
+      "bytes": 230790,
+      "sha256": "98ef5d2c2493a8ae89d2c6ad9afb32a0779ea94beebb0f8d93b3606ddbf0f1e8",
+      "records": 360,
+      "executed_generations": 360,
+      "scheduled_slots": 360
+    },
+    {
+      "path": "data/raw/runs/tahoe_r06_sc_ht29.json",
+      "decoder": "tahoe",
+      "bytes": 187632,
+      "sha256": "7942032d9900cc1b0015194a21d5eafcb5358e1c8697647f0656714e2b5b304f",
+      "records": 300,
+      "executed_generations": 300,
+      "scheduled_slots": 300
+    },
+    {
+      "path": "data/raw/runs/tahoe_r07_multi_moa.json",
+      "decoder": "tahoe",
+      "bytes": 267510,
+      "sha256": "a6f32b8f69a1f4aac8e4490c553a96874d3ba9d32b0125300d91afd6130043d1",
+      "records": 420,
+      "executed_generations": 420,
+      "scheduled_slots": 420
+    },
+    {
+      "path": "data/raw/runs/tahoe_r08_sc_hs766t_loximvi.json",
+      "decoder": "tahoe",
+      "bytes": 225935,
+      "sha256": "20733256efbdb360dae1f6585cf538615acecd4561a770d34e6b9f746001ee61",
+      "records": 360,
+      "executed_generations": 360,
+      "scheduled_slots": 360
+    },
+    {
+      "path": "data/raw/runs/tahoe_r09_dynamic_range_extremes.json",
+      "decoder": "tahoe",
+      "bytes": 228359,
+      "sha256": "6311dd15d2360097dccd7c6b1fc858bed3568bb0834902543eb1b947b9007f10",
+      "records": 420,
+      "executed_generations": 420,
+      "scheduled_slots": 420
+    },
+    {
+      "path": "data/raw/runs/tahoe_r10_pb20_revalidation.json",
+      "decoder": "tahoe",
+      "bytes": 293306,
+      "sha256": "6daccbbf739fef8526395accdceb54059068a14f2004f1a982d5738763f2b4e5",
+      "records": 420,
+      "executed_generations": 420,
+      "scheduled_slots": 420
+    },
+    {
+      "path": "data/raw/runs/tahoe_r11_pb20_expansion.json",
+      "decoder": "tahoe",
+      "bytes": 303417,
+      "sha256": "a94df000c68f60d9690abc28517d9c267b89e7ef56ff6e1972754fa79e117e7a",
+      "records": 420,
+      "executed_generations": 420,
+      "scheduled_slots": 420
+    },
+    {
+      "path": "data/raw/runs/tahoe_r12_8192tok_audit.json",
+      "decoder": "tahoe",
+      "bytes": 174532,
+      "sha256": "1cfcd4e6026fe6e42d285168e39735fa145bb8d8ce1a14ab8e11a2ce460a1571",
+      "records": 240,
+      "executed_generations": 240,
+      "scheduled_slots": 240
+    },
+    {
+      "path": "data/raw/runs/tahoe_r13_decoding_ablation.json",
+      "decoder": "tahoe+dong",
+      "bytes": 635451,
+      "sha256": "e36f90059321cb7be9d55ca7a0f5516ee0ed8952e26dd9a856e5f0d8568011ec",
+      "part1_records": 360,
+      "part2_records": 100,
+      "executed_generations": 460,
+      "scheduled_slots": 460
+    },
+    {
+      "path": "data/raw/runs/k562_r01.json",
+      "decoder": "k562",
+      "bytes": 48251,
+      "sha256": "4d8e263c4191484b918f11c193bed988f914250c45747c6a5329038bd076a4c2",
+      "runs": 40,
+      "executed_generations": 40,
+      "scheduled_slots": 40
+    },
+    {
+      "path": "data/raw/runs/k562_r02.json",
+      "decoder": "k562",
+      "bytes": 81263,
+      "sha256": "34f3d19390e6de910517cf4b2aff2a383824d602ee47efe7a9d06796b549d7c0",
+      "runs": 40,
+      "executed_generations": 40,
+      "scheduled_slots": 40
+    },
+    {
+      "path": "data/raw/runs/k562_r03.json",
+      "decoder": "k562",
+      "bytes": 81276,
+      "sha256": "40cdd9b56b07a11263c5807f9a26b80cd61195a31f98992756618821e5e92dff",
+      "runs": 40,
+      "executed_generations": 40,
+      "scheduled_slots": 40
+    },
+    {
+      "path": "data/raw/runs/k562_r04.json",
+      "decoder": "k562",
+      "bytes": 81401,
+      "sha256": "d922c95efc455982a95f513a607f0e140346896f50e279ee754369574e795c0c",
+      "runs": 40,
+      "executed_generations": 40,
+      "scheduled_slots": 40
+    },
+    {
+      "path": "data/raw/runs/k562_r05.json",
+      "decoder": "k562",
+      "bytes": 81160,
+      "sha256": "a500f56f658b0efa83ead7075c3496cfdfbe7ffdc64aae38b8b6731e84fe8751",
+      "runs": 40,
+      "executed_generations": 40,
+      "scheduled_slots": 40
+    },
+    {
+      "path": "data/raw/runs/k562_r06.json",
+      "decoder": "k562",
+      "bytes": 81541,
+      "sha256": "07927bb4dca7c25e75df608ffdb71c76f80f96e49cc74b7a284dafa4c8efe02b",
+      "runs": 40,
+      "executed_generations": 40,
+      "scheduled_slots": 40
+    },
+    {
+      "path": "data/raw/runs/k562_r07.json",
+      "decoder": "k562",
+      "bytes": 81523,
+      "sha256": "9440167b5f0b6354e3b9fb1eca616b9d3932fb34c3e14db0b376e0cd8373cae1",
+      "runs": 40,
+      "executed_generations": 40,
+      "scheduled_slots": 40
+    },
+    {
+      "path": "data/raw/runs/dong_direct_ood_perturbations.json",
+      "decoder": "dong",
+      "bytes": 355216,
+      "sha256": "df8ad922f52e63b92f410ca6a2399cb3c2eac01cc334bbf3254a3233312fc3cc",
+      "records": 360,
+      "executed_generations": 360,
+      "scheduled_slots": 360
+    },
+    {
+      "path": "data/raw/runs/rollout_v1.json",
+      "decoder": "rollout",
+      "bytes": 331998,
+      "sha256": "4df9f89f55cc529ff6b563c88249dc371ddd9b48f08a4f1d021c429b8f2d50e8",
+      "trajectories": 60,
+      "executed_generations": 338,
+      "skipped_zero_token_turns": 22,
+      "scheduled_slots": 360
+    },
+    {
+      "path": "data/raw/runs/rollout_v2.json",
+      "decoder": "rollout",
+      "bytes": 339804,
+      "sha256": "b0653007f854c4d47c9711b7536052a5b243826a2df4b151788cb55e08b89058",
+      "trajectories": 60,
+      "executed_generations": 351,
+      "skipped_zero_token_turns": 9,
+      "scheduled_slots": 360
+    },
+    {
+      "path": "data/raw/runs/rollout_v3.json",
+      "decoder": "rollout",
+      "bytes": 340211,
+      "sha256": "f219daee52b04d61946133089ab603d7ca18f973d8d238425d4412654817654c",
+      "trajectories": 60,
+      "executed_generations": 355,
+      "skipped_zero_token_turns": 5,
+      "scheduled_slots": 360
+    },
+    {
+      "path": "data/raw/runs/rollout_v4_pb20.json",
+      "decoder": "rollout",
+      "bytes": 340962,
+      "sha256": "c94b41eb9bbeaff06b7d0c10356dd6e09ebb70ff49afcd516a9b37c03853adcf",
+      "trajectories": 60,
+      "executed_generations": 347,
+      "skipped_zero_token_turns": 13,
+      "scheduled_slots": 360
+    }
+  ],
+  "controls": [
+    {
+      "path": "data/raw/controls/tahoe_a549_pb20.json",
+      "cell_line": "A549",
+      "n_profiles": 20,
+      "n_genes": 19720,
+      "bytes": 2792248,
+      "sha256": "dfd7ed9a04b997c169a28978b5b906fd112cb10844e2e1ac12a9990f81673145"
+    },
+    {
+      "path": "data/raw/controls/tahoe_colo205_pb20.json",
+      "cell_line": "COLO 205",
+      "n_profiles": 10,
+      "n_genes": 19720,
+      "bytes": 1503613,
+      "sha256": "210214bae86c80c96c774b2dbb6338496eea52668adbd13859f227dfb3ca3290"
+    },
+    {
+      "path": "data/raw/controls/tahoe_hs578t_pb20.json",
+      "cell_line": "HS-578T",
+      "n_profiles": 10,
+      "n_genes": 19720,
+      "bytes": 1557379,
+      "sha256": "da4d804e89ee5604632121f9b3d3d81a46d8a43d9bc0fc8326275dcf62696ca9"
+    },
+    {
+      "path": "data/raw/controls/tahoe_hs766t_pb20.json",
+      "cell_line": "Hs 766T",
+      "n_profiles": 10,
+      "n_genes": 19720,
+      "bytes": 1515891,
+      "sha256": "0c2dbc51ad0afeb4758ae5b0c34582c761dc417e6d9c8f3043a1c995520c0322"
+    },
+    {
+      "path": "data/raw/controls/tahoe_ht29_pb20.json",
+      "cell_line": "HT-29",
+      "n_profiles": 10,
+      "n_genes": 19720,
+      "bytes": 1530921,
+      "sha256": "ec02c608c68881cd4c4cff2358246ea5387a6ac711ca5f8f0794c7a15054f652"
+    },
+    {
+      "path": "data/raw/controls/tahoe_katoiii_pb20.json",
+      "cell_line": "KATO III",
+      "n_profiles": 10,
+      "n_genes": 19720,
+      "bytes": 1545651,
+      "sha256": "51c92e9613a84711135eb2c3a4b97d826ee2e86c7ce71b6db8b6f77192cd2d04"
+    },
+    {
+      "path": "data/raw/controls/tahoe_lovo_pb20.json",
+      "cell_line": "LoVo",
+      "n_profiles": 10,
+      "n_genes": 19720,
+      "bytes": 1538166,
+      "sha256": "1d588432ce6f93f18e606d10030c53dd2d0200378e6dc13c906bdf9579b23b88"
+    },
+    {
+      "path": "data/raw/controls/tahoe_loximvi_pb20.json",
+      "cell_line": "LOX-IMVI",
+      "n_profiles": 10,
+      "n_genes": 19720,
+      "bytes": 1529522,
+      "sha256": "f2bc35abe906ca44fda2cf5fca7d9948c019e85b36a3bd54eddd3993b996c65f"
+    },
+    {
+      "path": "data/raw/controls/tahoe_snu423_pb20.json",
+      "cell_line": "SNU-423",
+      "n_profiles": 10,
+      "n_genes": 19720,
+      "bytes": 1591927,
+      "sha256": "0508a8f0a0176c0175392b0866014a729717916b87def24b5a525e4b394378ff"
+    },
+    {
+      "path": "data/raw/controls/dong_pbmc3k_cd8_pb15.json",
+      "cell_line": "CD8+ T cell",
+      "n_profiles": 10,
+      "n_genes": 14985,
+      "bytes": 1088101,
+      "sha256": "0fdbcae0af26fcab9df37e443cc500f6d9f0bbbe75206a554df87fbcac3b08e3"
+    }
+  ],
+  "ground_truth": [
+    {
+      "file": "data/raw/ground_truth/tahoe_a549_de_0p5uM.json",
+      "n_compounds": 8,
+      "bytes": 2001,
+      "sha256": "6e9ddde96c9103f64ae212332b0f98e767477ce8364d5c7562069c5dc450898c"
+    },
+    {
+      "file": "data/raw/ground_truth/tahoe_colo205_de_11gene.json",
+      "n_records": 330,
+      "bytes": 60811,
+      "sha256": "c66f47490fc45d8c85d45d5f1683715cd0ad4cb281849fde34e8ecc8e04b5e9b"
+    },
+    {
+      "file": "data/raw/ground_truth/tahoe_ht29_de_11gene.json",
+      "n_records": 99,
+      "bytes": 18482,
+      "sha256": "f72ea530714193402655e132d4228f6d33fede42443344619c1d4dbc5f5f1807"
+    },
+    {
+      "file": "data/raw/ground_truth/tahoe_panel_de_0p5uM.json",
+      "counts_by_line": {
+        "A549": 17,
+        "COLO205": 13,
+        "HT29": 8
+      },
+      "bytes": 5648,
+      "sha256": "7ecb484e652ba58fcc9cb219ed3a6a6992a499a892f7b59fb81fd90f52e49684"
+    },
+    {
+      "file": "data/raw/ground_truth/tahoe_379drug_extremes_de.json",
+      "top_n": 40,
+      "bottom_n": 15,
+      "bytes": 32205,
+      "sha256": "4beee58223bca2fcd7c3c148b6e40693ec5c4a44f5b368f4e9c247b7312965af"
+    }
+  ],
+  "totals": {
+    "n_run_files": 25,
+    "n_control_files": 10,
+    "n_ground_truth_files": 5,
+    "executed_generations": 7561,
+    "skipped_zero_token_turns": 49,
+    "scheduled_slots": 7610
+  }
+}

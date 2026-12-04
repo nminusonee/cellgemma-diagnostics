@@ -1,0 +1,11 @@
+regime,condition,n_obs,truncation_pct,mean_gen_tokens,mean_dup_tok_pct,eff_mean,exh_mean,eff_to_exh_ratio
+R1_T0.7_rp1.05,Afatinib_0.25uM+Stim,10,70.0,2893.7,3.37,0.7894,0.8102,0.974
+R1_T0.7_rp1.05,Binimetinib_0.25uM+Stim,10,100.0,4096.0,4.75,0.8925,1.0096,0.884
+R1_T0.7_rp1.05,Ipatasertib_0.25uM+Stim,10,60.0,2565.0,2.65,1.027,0.7264,1.414
+R1_T0.7_rp1.05,Panobinostat_0.5uM+Stim,10,60.0,2526.8,2.89,0.6277,1.2199,0.515
+R1_T0.7_rp1.05,Stim_IFNG+TNF,10,70.0,2956.7,4.97,1.025,0.9943,1.031
+R3_T0.3_rp1.05,Afatinib_0.25uM+Stim,10,40.0,1729.6,1.23,0.4491,0.6367,0.705
+R3_T0.3_rp1.05,Binimetinib_0.25uM+Stim,10,80.0,3290.6,4.36,1.0342,1.2369,0.836
+R3_T0.3_rp1.05,Ipatasertib_0.25uM+Stim,10,80.0,3346.0,2.25,0.286,0.734,0.39
+R3_T0.3_rp1.05,Panobinostat_0.5uM+Stim,10,100.0,4096.0,3.82,1.1677,1.8542,0.63
+R3_T0.3_rp1.05,Stim_IFNG+TNF,10,90.0,3718.7,4.3,1.2075,1.276,0.946

@@ -1,0 +1,11 @@
+file,decoder,cell_line,n_profiles,n_genes,nnz_min,nnz_mean,nnz_max,n_unique_samples,n_unique_plates,n_pairs,pairwise_r_min,pairwise_r_mean,pairwise_r_max
+dong_pbmc3k_cd8_pb15.json,dong,CD8+ T cell,10,14985,3901,4104.7,4350,,,45,0.8868,0.9048,0.9168
+tahoe_a549_pb20.json,tahoe,A549,20,19720,5732,6374.4,6897,2,1,190,0.8001,0.8294,0.8659
+tahoe_colo205_pb20.json,tahoe,COLO 205,10,19720,5901,6691.4,7573,3,,45,0.8099,0.8427,0.87
+tahoe_hs578t_pb20.json,tahoe,HS-578T,10,19720,6985,7858.4,8917,3,,45,0.8438,0.8847,0.9203
+tahoe_hs766t_pb20.json,tahoe,Hs 766T,10,19720,6445,7039.6,7956,3,,45,0.7704,0.8207,0.868
+tahoe_ht29_pb20.json,tahoe,HT-29,10,19720,6432,7310.9,8379,3,,45,0.8185,0.8552,0.8935
+tahoe_katoiii_pb20.json,tahoe,KATO III,10,19720,6925,7658.1,8610,3,,45,0.8357,0.8618,0.8934
+tahoe_lovo_pb20.json,tahoe,LoVo,10,19720,6659,7422.5,8290,2,1,45,0.8408,0.8687,0.8997
+tahoe_loximvi_pb20.json,tahoe,LOX-IMVI,10,19720,6670,7212.7,7716,3,,45,0.8271,0.8656,0.8944
+tahoe_snu423_pb20.json,tahoe,SNU-423,10,19720,7882,8520.5,9776,3,,45,0.8752,0.9008,0.9253

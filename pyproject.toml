@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cellgemma-diagnostics"
+version = "0.1.0"
+description = "Reproducible, zero-GPU failure-mode diagnostics for google/cellgemma-e4b expression decoders recomputed directly from raw execution logs."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+    { name = "nminusonee", email = "nminusonee@users.noreply.github.com" },
+]
+dependencies = [
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+]
+
+[project.urls]
+Homepage = "https://github.com/nminusonee/cellgemma-diagnostics"
+
+[tool.setuptools.packages.find]
+where = ["src"]

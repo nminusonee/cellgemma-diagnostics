@@ -1,0 +1,89 @@
+{
+  "cell_line": "A549",
+  "cell_line_id": "CVCL_0023",
+  "compounds": {
+    "Afatinib": {
+      "B2M": 0.2142,
+      "CD274": 0.3243,
+      "GPNMB": -0.0392,
+      "HLA-A": 0.2115,
+      "HLA-B": -0.034,
+      "HLA-C": -0.1212,
+      "HSPA5": -0.3304,
+      "PPP1R15A": 0.2218
+    },
+    "Binimetinib": {
+      "B2M": 0.7225,
+      "CD274": 0.7853,
+      "GPNMB": 0.6045,
+      "HLA-A": 0.1914,
+      "HLA-B": 0.4084,
+      "HLA-C": 0.106,
+      "HSPA5": -0.2656,
+      "PPP1R15A": 0.657
+    },
+    "Cobimetinib": {
+      "B2M": 0.4712,
+      "CD274": 0.9444,
+      "GPNMB": -0.6801,
+      "HLA-A": -0.0264,
+      "HLA-B": 0.1478,
+      "HLA-C": -0.1007,
+      "HSPA5": -0.5198,
+      "PPP1R15A": -0.3408
+    },
+    "Decitabine": {
+      "B2M": 0.6147,
+      "CD274": -0.7771,
+      "GPNMB": -2.028,
+      "HLA-A": 0.3161,
+      "HLA-B": 0.5708,
+      "HLA-C": 0.1382,
+      "HSPA5": 0.0926,
+      "PPP1R15A": 0.9934
+    },
+    "Erlotinib": {
+      "B2M": 0.4213,
+      "CD274": -0.1256,
+      "GPNMB": -0.3798,
+      "HLA-A": 0.4831,
+      "HLA-B": -0.0395,
+      "HLA-C": -1.028,
+      "HSPA5": -0.1411,
+      "PPP1R15A": 0.5074
+    },
+    "Osimertinib": {
+      "B2M": 0.3145,
+      "CD274": 0.7591,
+      "GPNMB": 0.8821,
+      "HLA-A": -0.09,
+      "HLA-B": -0.2631,
+      "HLA-C": 0.3179,
+      "HSPA5": -0.0607,
+      "PPP1R15A": 0.8775
+    },
+    "Panobinostat": {
+      "B2M": -0.6936,
+      "CD274": 1.9473,
+      "GPNMB": -1.8104,
+      "HLA-A": -0.7361,
+      "HLA-B": -1.581,
+      "HLA-C": -1.2739,
+      "HSPA5": 1.9568,
+      "PPP1R15A": -0.0192
+    },
+    "Trametinib": {
+      "B2M": 0.865,
+      "CD274": 0.2828,
+      "GPNMB": 1.0524,
+      "HLA-A": 0.4077,
+      "HLA-B": 0.5032,
+      "HLA-C": 0.5218,
+      "HSPA5": -0.7788,
+      "PPP1R15A": 0.763
+    }
+  },
+  "concentration_uM": 0.5,
+  "metric": "log2FoldChange",
+  "source": "tahoebio/Tahoe-100M pseudobulk_differential_expression"
+}

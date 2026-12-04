@@ -1,0 +1,6 @@
+round,n_records,inferred_stored_formula,mae_vs_4gene_no_gpnmb,mae_vs_0p25x_gpnmb,mae_vs_1p00x_gpnmb,max_abs_diff_vs_4gene,mean_GPNMB_lfc
+R09,420,0.25x GPNMB,9e-05,0.0,0.00026,9e-05,0.00035
+R10,420,0.25x GPNMB,0.00017,0.0,0.00051,0.01507,0.00068
+R11,420,1.00x GPNMB,0.00035,0.00026,0.0,0.00035,0.00035
+R12,240,1.00x GPNMB,0.00062,0.00046,0.0,0.04553,0.00062
+R13_P1,360,1.00x GPNMB,0.00035,0.00026,0.0,0.00035,0.00035

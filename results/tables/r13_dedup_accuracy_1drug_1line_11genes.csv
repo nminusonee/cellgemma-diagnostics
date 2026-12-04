@@ -1,0 +1,6 @@
+regime,n_obs,n_genes,truncation_pct,mean_dup_tok_pct,raw_pearson_r,dedup_pearson_r,delta_pearson_r,raw_spearman_rho,dedup_spearman_rho,improved
+R0_T0.7_rp1.00,20,11,20.0,11.18,0.7518,0.8639,0.1121,0.7636,0.7727,True
+R1_T0.7_rp1.05,20,11,80.0,23.83,0.7366,0.8238,0.0873,0.7636,0.7727,True
+R2_T0.7_rp1.10,20,11,75.0,19.93,0.74,0.7371,-0.0029,0.7,0.6545,False
+R3_T0.3_rp1.05,20,11,65.0,18.95,0.7027,0.7509,0.0483,0.6727,0.6727,True
+R4_T0.0_rp1.05,10,11,40.0,14.0,0.6103,0.6931,0.0828,0.4455,0.4545,True
