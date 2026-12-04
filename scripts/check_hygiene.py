@@ -10,8 +10,8 @@ in data/raw/controls/*.json):
    and gene-probe nouns.
 
 Maintainer pre-push mode (`--check-local-identity`):
-- Additionally checks dynamically derived OS username / home-dir / hostname tokens
-  (plus optional `EXTRA_PII_TERMS`) without ever hardcoding personal strings in source code.
+- Additionally scans `.git/config` and dynamically derived OS username / home-dir / hostname
+  tokens (plus optional `EXTRA_PII_TERMS`) without ever hardcoding personal strings in source code.
 """
 from __future__ import annotations
 
@@ -186,9 +186,10 @@ def check_zero_pii(repo_root: Path = REPO_ROOT, check_local_identity: bool = Fal
     runtime_rxs = [re.compile(r"\b" + re.escape(tok) + r"\b", re.IGNORECASE) for tok in runtime_tokens]
 
     files_to_scan = list(iter_repo_files(repo_root))
-    git_config = repo_root / ".git" / "config"
-    if git_config.is_file():
-        files_to_scan.append(git_config)
+    if check_local_identity:
+        git_config = repo_root / ".git" / "config"
+        if git_config.is_file():
+            files_to_scan.append(git_config)
 
     for path in files_to_scan:
         rel = str(path.relative_to(repo_root))
@@ -263,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check-local-identity",
         action="store_true",
-        help="Also scan for dynamically derived local OS username / home-dir / hostname tokens (maintainer pre-push check).",
+        help="Also scan .git/config and dynamically derived local OS username / home-dir / hostname tokens (maintainer pre-push check).",
     )
     args = parser.parse_args(argv)
 

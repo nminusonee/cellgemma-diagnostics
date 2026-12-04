@@ -6,6 +6,7 @@ Maintainers can additionally run `python scripts/check_hygiene.py --check-local-
 from __future__ import annotations
 
 import sys
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -50,6 +51,20 @@ class TestZeroPII(unittest.TestCase):
         self.assertEqual(pyproject_data["project"]["license"], {"file": "LICENSE.md"})
         self.assertEqual(pyproject_data["project"]["authors"][0]["name"], "nminusonee")
         self.assertEqual(list(REPO_ROOT.rglob("kernel-metadata.json")), [])
+
+    def test_git_config_gated_behind_check_local_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            git_dir = root / ".git"
+            git_dir.mkdir()
+            dummy_email = "external" + "@" + "example.org"
+            (git_dir / "config").write_text(
+                f"[user]\n\tname = External Contributor\n\temail = {dummy_email}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(check_hygiene.check_zero_pii(root, check_local_identity=False), [])
+            local_hits = check_hygiene.check_zero_pii(root, check_local_identity=True)
+            self.assertTrue(any("[EMAIL]" in h for h in local_hits), f"Expected .git/config email hit, got: {local_hits}")
 
 
 if __name__ == "__main__":
