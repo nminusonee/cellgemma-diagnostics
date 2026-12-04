@@ -77,40 +77,56 @@ def run_decoder_priors_audit(repo_root: Path) -> dict[str, Any]:
             })
 
     # 1. Exact zero-variance constant fallback arms on WARS1 (sd == 0.0000)
-    zero_var_arms = [
-        a for a in all_arms if a["WARS1_sd"] == 0.0
-    ]
+    zero_var_arms = [a for a in all_arms if a["WARS1_sd"] == 0.0]
 
     # 2. Paired 512 -> 1536 token cap shift across identical perturbations
-    # Match R07 arms against their corresponding 512-tok rounds (R03/R04, R05, R06)
+    # Verify R03 and R04 PTPN2_EGFR_DKD are identical deterministic repeats, then deduplicate to a single canonical row.
+    r03_egfr = sorted(arm_records_by_round[("R03", "PTPN2_EGFR_DKD")], key=lambda x: (x["cell_idx"], x["seed"]))
+    r04_egfr = sorted(arm_records_by_round[("R04", "PTPN2_EGFR_DKD")], key=lambda x: (x["cell_idx"], x["seed"]))
+    r03_r04_egfr_identical = [r["tracked_genes"]["WARS1"]["lfc"] for r in r03_egfr] == [
+        r["tracked_genes"]["WARS1"]["lfc"] for r in r04_egfr
+    ]
+
+    # Aggregate across seeds per cell_idx before paired t-test (n_cells = 5, df = 4) to avoid seed pseudoreplication.
     cap_pairs_spec = [
-        ("PTPN2_EGFR_DKD", "R03", "R07"),
-        ("PTPN2_EGFR_DKD", "R04", "R07"),
-        ("PTPN2_ADAR_DKD", "R05", "R07"),
-        ("PTPN2_SOCS1_DKD", "R06", "R07"),
-        ("SOCS1_STAT1_DKD", "R06", "R07"),
+        ("PTPN2_EGFR_DKD", "R03", "R03/R04", "R07"),
+        ("PTPN2_ADAR_DKD", "R05", "R05", "R07"),
+        ("PTPN2_SOCS1_DKD", "R06", "R06", "R07"),
+        ("SOCS1_STAT1_DKD", "R06", "R06", "R07"),
     ]
     length_confound_pairs: list[dict[str, Any]] = []
-    for label, r512, r1536 in cap_pairs_spec:
-        recs512 = sorted(arm_records_by_round[(r512, label)], key=lambda x: (x["cell_idx"], x["seed"]))
-        recs1536 = sorted(arm_records_by_round[(r1536, label)], key=lambda x: (x["cell_idx"], x["seed"]))
-        w512 = [float(r["tracked_genes"]["WARS1"]["lfc"]) for r in recs512]
-        w1536 = [float(r["tracked_genes"]["WARS1"]["lfc"]) for r in recs1536]
-        t512 = [float(r["tracked_genes"]["TXNIP"]["lfc"]) for r in recs512]
-        t1536 = [float(r["tracked_genes"]["TXNIP"]["lfc"]) for r in recs1536]
-        m512 = [float(r["tracked_genes"]["MDK"]["lfc"]) for r in recs512]
-        m1536 = [float(r["tracked_genes"]["MDK"]["lfc"]) for r in recs1536]
+    for label, r512_key, r512_display, r1536 in cap_pairs_spec:
+        recs512 = arm_records_by_round[(r512_key, label)]
+        recs1536 = arm_records_by_round[(r1536, label)]
+
+        by_c512: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        by_c1536: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for r in recs512:
+            by_c512[int(r["cell_idx"])].append(r)
+        for r in recs1536:
+            by_c1536[int(r["cell_idx"])].append(r)
+        shared_cells = sorted(set(by_c512) & set(by_c1536))
+
+        w512 = [float(np.mean([float(r["tracked_genes"]["WARS1"]["lfc"]) for r in by_c512[ci]])) for ci in shared_cells]
+        w1536 = [float(np.mean([float(r["tracked_genes"]["WARS1"]["lfc"]) for r in by_c1536[ci]])) for ci in shared_cells]
+        t512 = [float(np.mean([float(r["tracked_genes"]["TXNIP"]["lfc"]) for r in by_c512[ci]])) for ci in shared_cells]
+        t1536 = [float(np.mean([float(r["tracked_genes"]["TXNIP"]["lfc"]) for r in by_c1536[ci]])) for ci in shared_cells]
+        m512 = [float(np.mean([float(r["tracked_genes"]["MDK"]["lfc"]) for r in by_c512[ci]])) for ci in shared_cells]
+        m1536 = [float(np.mean([float(r["tracked_genes"]["MDK"]["lfc"]) for r in by_c1536[ci]])) for ci in shared_cells]
 
         pt = paired_t_test(w1536, w512)
         mean512 = float(np.mean(w512))
         mean1536 = float(np.mean(w1536))
         length_confound_pairs.append({
             "label": label,
-            "round_512": r512,
+            "round_512": r512_display,
             "round_1536": r1536,
-            "n_pairs": len(w512),
+            "n_obs": len(recs512),
+            "n_cells": len(shared_cells),
+            "df": int(pt["df"]),
             "WARS1_512_mean": round(mean512, 4),
             "WARS1_1536_mean": round(mean1536, 4),
+            "WARS1_diff": round(float(pt["mean_diff"]), 4),
             "WARS1_fold_change": round(mean1536 / max(1e-9, mean512), 2),
             "WARS1_paired_t": round(float(pt["t"]), 3) if np.isfinite(pt["t"]) else None,
             "WARS1_paired_p": round(float(pt["p"]), 6),
@@ -159,6 +175,7 @@ def run_decoder_priors_audit(repo_root: Path) -> dict[str, Any]:
         },
         "per_round_summary": per_round,
         "zero_variance_constant_fallback_arms": zero_var_arms,
+        "r03_r04_egfr_dkd_identical_repeat": r03_r04_egfr_identical,
         "length_feature_confound_512_vs_1536": length_confound_pairs,
         "egfr_prior_hallucination_audit": {
             "peak_wars1_arm_overall": {
@@ -167,20 +184,26 @@ def run_decoder_priors_audit(repo_root: Path) -> dict[str, Any]:
                 "WARS1_mean": peak_arm["WARS1_mean"],
             },
             "egfr_containing_arms": egfr_arms,
-            "note": "K562 is a myeloid leukemia line with negligible/absent EGFR expression, yet EGFR-containing prompts generate the highest predicted WARS1 shifts (+0.3992 at 1536 tok).",
+            "note": (
+                "K562 (DepMap/CCLE ACH-000551) is a myeloid leukemia line with negligible/absent EGFR "
+                "expression, yet EGFR-containing prompts generate the highest predicted WARS1 shifts "
+                "(+0.3992 at 1,536 tok)."
+            ),
         },
         "r7_exact_top_up_frequencies": r7_top_up_table,
         "r7_exact_top_down_frequencies": r7_top_down_table,
-        "r7_prior_report_discrepancy_check": {
-            "CEBPB_count": top_up_counts.get("CEBPB", 0),
-            "ATF5_count": top_up_counts.get("ATF5", 0),
+        "r7_key_gene_counts": {
             "DDIT4_count": top_up_counts.get("DDIT4", 0),
             "IGFBP2_count": top_up_counts.get("IGFBP2", 0),
             "SLC3A2_count": top_up_counts.get("SLC3A2", 0),
             "CCPG1_count": top_up_counts.get("CCPG1", 0),
+            "MAP1B_count": top_up_counts.get("MAP1B", 0),
+            "SH3BGRL3_count": top_up_counts.get("SH3BGRL3", 0),
             "DDIT3_count": top_up_counts.get("DDIT3", 0),
             "TXNIP_count": top_up_counts.get("TXNIP", 0),
             "WARS1_count": top_up_counts.get("WARS1", 0),
+            "CEBPB_count": top_up_counts.get("CEBPB", 0),
+            "ATF5_count": top_up_counts.get("ATF5", 0),
         },
         "all_28_arms": all_arms,
     }

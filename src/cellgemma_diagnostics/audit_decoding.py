@@ -21,61 +21,98 @@ def _probe_score_unweighted(g: dict[str, float]) -> float:
     )
 
 
+def _summarize_token_slice(
+    round_label: str,
+    input_mode: str,
+    cap: int,
+    recs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    n = len(recs)
+    toks = [int(r["gen_tokens"]) for r in recs if r.get("gen_tokens") is not None]
+    truncs = [bool(r["truncated"]) for r in recs if "truncated" in r]
+    ge_3000 = sum(1 for t in toks if t >= 3000)
+    ge_4000 = sum(1 for t in toks if t >= 4000)
+    # Runs hitting near the 8192 context ceiling (~3900-4095 gen tokens) yet logged truncated=False
+    if toks and truncs and cap == 4096:
+        not_trunc_ge_3900 = sum(
+            1 for r in recs
+            if r.get("gen_tokens") is not None and not r.get("truncated") and int(r["gen_tokens"]) >= 3900
+        )
+    else:
+        not_trunc_ge_3900 = None
+    tok_stats = summarize_array(toks) if toks else None
+    return {
+        "round": round_label,
+        "input_mode": input_mode,
+        "max_new_tokens_cap": cap,
+        "n_records": n,
+        "n_with_gen_tokens": len(toks),
+        "logged_truncated_count": sum(truncs) if truncs else None,
+        "logged_truncated_pct": round(100.0 * sum(truncs) / len(truncs), 2) if truncs else None,
+        "ge_3000_tok_count": ge_3000 if toks else None,
+        "ge_3000_tok_pct": round(100.0 * ge_3000 / len(toks), 2) if toks else None,
+        "ge_4000_tok_count": ge_4000 if toks else None,
+        "not_truncated_ge_3900_count": not_trunc_ge_3900,
+        "token_min": int(tok_stats["min"]) if tok_stats else None,
+        "token_median": round(tok_stats["median"], 1) if tok_stats else None,
+        "token_p95": round(tok_stats["p95"], 1) if tok_stats else None,
+        "token_max": int(tok_stats["max"]) if tok_stats else None,
+    }
+
+
 def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
     runs_dir = repo_root / "data" / "raw" / "runs"
     gt_dir = repo_root / "data" / "raw" / "ground_truth"
 
     # 1. Per-round token distributions & silent max_model_len=8192 truncation bug
-    round_files = [
-        ("R01", "tahoe_r01_a549_screen.json", "PB20", 4096),
-        ("R02", "tahoe_r02_dose_lovo.json", "PB20", 4096),
-        ("R03", "tahoe_r03_factorial_a549_lovo.json", "PB20", 4096),
-        ("R04", "tahoe_r04_sc_colo205.json", "SC", 4096),
-        ("R05", "tahoe_r05_lowdose.json", "PB20+SC", 4096),
-        ("R06", "tahoe_r06_sc_ht29.json", "SC", 4096),
-        ("R07", "tahoe_r07_multi_moa.json", "PB20+SC", 4096),
-        ("R08", "tahoe_r08_sc_hs766t_loximvi.json", "SC", 4096),
-        ("R09", "tahoe_r09_dynamic_range_extremes.json", "PB20+SC", 4096),
-        ("R10", "tahoe_r10_pb20_revalidation.json", "PB20", 4096),
-        ("R11", "tahoe_r11_pb20_expansion.json", "PB20", 4096),
-        ("R12", "tahoe_r12_8192tok_audit.json", "PB20", 8192),
-        ("R13_P1", "tahoe_r13_decoding_ablation.json", "PB20", 4096),
+    # Derive max_new_tokens_cap dynamically from stage metadata / per-record max_new_tokens / top-level field
+    round_specs = [
+        ("R01", "tahoe_r01_a549_screen.json", "PB20"),
+        ("R02", "tahoe_r02_dose_lovo.json", "PB20"),
+        ("R03", "tahoe_r03_factorial_a549_lovo.json", "PB20"),
+        ("R04", "tahoe_r04_sc_colo205.json", "SC"),
+        ("R05", "tahoe_r05_lowdose.json", "PB20+SC"),
+        ("R06", "tahoe_r06_sc_ht29.json", "SC"),
+        ("R07", "tahoe_r07_multi_moa.json", "PB20+SC"),
+        ("R08", "tahoe_r08_sc_hs766t_loximvi.json", "SC"),
+        ("R09", "tahoe_r09_dynamic_range_extremes.json", "PB20+SC"),
+        ("R10", "tahoe_r10_pb20_revalidation.json", "PB20"),
+        ("R11", "tahoe_r11_pb20_expansion.json", "PB20"),
+        ("R12", "tahoe_r12_8192tok_audit.json", "PB20"),
+        ("R13_P1", "tahoe_r13_decoding_ablation.json", "PB20"),
     ]
 
     per_round_tokens: list[dict[str, Any]] = []
-    for rtag, fname, input_mode, cap in round_files:
+    for rtag, fname, input_mode in round_specs:
         d = json.loads((runs_dir / fname).read_text(encoding="utf-8"))
-        if "stage_a" in d:
-            recs = d["stage_a"]["records"] + d["stage_b"]["records"]
+        if "stage_a" in d and "stage_b" in d:
+            for st_key, st_label in (("stage_a", "R01_stage_a"), ("stage_b", "R01_stage_b")):
+                recs = d[st_key]["records"]
+                cap = int(d[st_key].get("info", {}).get("max_new_tokens") or max(int(r["gen_tokens"]) for r in recs))
+                per_round_tokens.append(_summarize_token_slice(st_label, input_mode, cap, recs))
         elif "part1_records" in d:
             recs = d["part1_records"]
+            cap = int(max(int(r["gen_tokens"]) for r in recs))
+            per_round_tokens.append(_summarize_token_slice(rtag, input_mode, cap, recs))
         else:
             recs = d["records"]
+            rec_caps = sorted({int(r["max_new_tokens"]) for r in recs if r.get("max_new_tokens") is not None})
+            if len(rec_caps) > 1:
+                for cap in rec_caps:
+                    sub = [r for r in recs if int(r["max_new_tokens"]) == cap]
+                    per_round_tokens.append(_summarize_token_slice(f"{rtag}_{cap}", input_mode, cap, sub))
+            else:
+                cap = rec_caps[0] if rec_caps else int(d["max_new_tokens"])
+                per_round_tokens.append(_summarize_token_slice(rtag, input_mode, cap, recs))
 
-        n = len(recs)
-        toks = [int(r["gen_tokens"]) for r in recs if r.get("gen_tokens") is not None]
-        truncs = [bool(r["truncated"]) for r in recs if "truncated" in r]
-        ge_3000 = sum(1 for t in toks if t >= 3000)
-        ge_4000 = sum(1 for t in toks if t >= 4000)
-        tok_stats = summarize_array(toks) if toks else None
-        per_round_tokens.append({
-            "round": rtag,
-            "input_mode": input_mode,
-            "max_new_tokens_cap": cap,
-            "n_records": n,
-            "n_with_gen_tokens": len(toks),
-            "logged_truncated_count": sum(truncs) if truncs else None,
-            "logged_truncated_pct": round(100.0 * sum(truncs) / len(truncs), 2) if truncs else None,
-            "ge_3000_tok_count": ge_3000 if toks else None,
-            "ge_3000_tok_pct": round(100.0 * ge_3000 / len(toks), 2) if toks else None,
-            "ge_4000_tok_count": ge_4000 if toks else None,
-            "token_min": int(tok_stats["min"]) if tok_stats else None,
-            "token_median": round(tok_stats["median"], 1) if tok_stats else None,
-            "token_p95": round(tok_stats["p95"], 1) if tok_stats else None,
-            "token_max": int(tok_stats["max"]) if tok_stats else None,
-        })
+    partial_silent_rounds = {
+        x["round"]: x["not_truncated_ge_3900_count"]
+        for x in per_round_tokens
+        if x["not_truncated_ge_3900_count"] is not None and x["not_truncated_ge_3900_count"] > 0
+    }
 
     # 2. R12 bimodal runaway & R10 (4096) vs R12 (8192) paired drift
+    # Aggregate across seeds per cell_idx before paired t-test (n_profiles = 10, df = 9) to avoid seed pseudoreplication.
     r10 = json.loads((runs_dir / "tahoe_r10_pb20_revalidation.json").read_text(encoding="utf-8"))["records"]
     r12 = json.loads((runs_dir / "tahoe_r12_8192tok_audit.json").read_text(encoding="utf-8"))["records"]
 
@@ -84,68 +121,61 @@ def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
     r12_clean_toks = [r["gen_tokens"] for r in r12_clean]
     r12_ceil_toks = [r["gen_tokens"] for r in r12_ceiling]
 
-    # Paired comparison R10 vs R12 by (cell_line, label) matched on (cell_idx, seed)
-    r10_by_key = {(r["cell_line"], r["label"], r["cell_idx"], r["seed"]): r for r in r10}
+    r10_groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for r in r10:
+        r10_groups[(r["cell_line"], r["label"])].append(r)
+
     r12_groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for r in r12:
         r12_groups[(r["cell_line"], r["label"])].append(r)
 
     r10_vs_r12_arms: list[dict[str, Any]] = []
     for (line, label), recs12 in sorted(r12_groups.items()):
-        # Match on (cell_idx, seed); fallback to cell_idx order if seeds differ
-        pairs = []
+        recs10 = r10_groups[(line, label)]
+        by_ci_10: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        by_ci_12: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for r in recs10:
+            by_ci_10[int(r["cell_idx"])].append(r)
         for r in recs12:
-            k = (line, label, r["cell_idx"], r["seed"])
-            if k in r10_by_key:
-                pairs.append((r10_by_key[k], r))
-        if not pairs:
-            r10_arm = [x for x in r10 if x["cell_line"] == line and x["label"] == label]
-            r10_by_ci = defaultdict(list)
-            r12_by_ci = defaultdict(list)
-            for x in r10_arm:
-                r10_by_ci[x["cell_idx"]].append(x)
-            for x in recs12:
-                r12_by_ci[x["cell_idx"]].append(x)
-            for ci in sorted(set(r10_by_ci) & set(r12_by_ci)):
-                for a, b in zip(r10_by_ci[ci], r12_by_ci[ci]):
-                    pairs.append((a, b))
+            by_ci_12[int(r["cell_idx"])].append(r)
+        shared_cis = sorted(set(by_ci_10) & set(by_ci_12))
 
-        r10_scores = [_probe_score_unweighted(a["genes"]) for a, _ in pairs]
-        r12_scores = [_probe_score_unweighted(b["genes"]) for _, b in pairs]
-        r10_stored = [float(a["immune_score"]) for a, _ in pairs]
-        r12_stored = [float(b["immune_score"]) for _, b in pairs]
-        r10_b2m = [float(a["genes"]["B2M"]) for a, _ in pairs]
-        r12_b2m = [float(b["genes"]["B2M"]) for _, b in pairs]
-        r10_ppp = [float(a["genes"]["PPP1R15A"]) for a, _ in pairs]
-        r12_ppp = [float(b["genes"]["PPP1R15A"]) for _, b in pairs]
+        r10_prof_unw = [float(np.mean([_probe_score_unweighted(x["genes"]) for x in by_ci_10[ci]])) for ci in shared_cis]
+        r12_prof_unw = [float(np.mean([_probe_score_unweighted(x["genes"]) for x in by_ci_12[ci]])) for ci in shared_cis]
+        r10_prof_b2m = [float(np.mean([float(x["genes"]["B2M"]) for x in by_ci_10[ci]])) for ci in shared_cis]
+        r12_prof_b2m = [float(np.mean([float(x["genes"]["B2M"]) for x in by_ci_12[ci]])) for ci in shared_cis]
+        r10_prof_ppp = [float(np.mean([float(x["genes"]["PPP1R15A"]) for x in by_ci_10[ci]])) for ci in shared_cis]
+        r12_prof_ppp = [float(np.mean([float(x["genes"]["PPP1R15A"]) for x in by_ci_12[ci]])) for ci in shared_cis]
 
-        clean_b = [b for _, b in pairs if not b.get("truncated") and b["gen_tokens"] < 7000]
-        ceil_b = [b for _, b in pairs if b["gen_tokens"] >= 7000]
-        pt_unw = paired_t_test(r12_scores, r10_scores)
-        pt_stored = paired_t_test(r12_stored, r10_stored)
+        clean_b = [b for b in recs12 if not b.get("truncated") and b["gen_tokens"] < 7000]
+        ceil_b = [b for b in recs12 if b["gen_tokens"] >= 7000]
+        pt_unw = paired_t_test(r12_prof_unw, r10_prof_unw)
 
         r10_vs_r12_arms.append({
             "cell_line": line,
             "label": label,
-            "n_pairs": len(pairs),
-            "r10_trunc_pct": round(100.0 * sum(1 for a, _ in pairs if a.get("truncated")) / len(pairs), 1),
+            "n_obs": len(recs12),
+            "n_profiles": len(shared_cis),
+            "df": int(pt_unw["df"]),
+            "r10_trunc_pct": round(100.0 * sum(1 for a in recs10 if a.get("truncated")) / len(recs10), 1),
             "r12_ceiling_count": len(ceil_b),
-            "r12_ceiling_pct": round(100.0 * len(ceil_b) / len(pairs), 1),
+            "r12_ceiling_pct": round(100.0 * len(ceil_b) / len(recs12), 1),
             "r12_clean_count": len(clean_b),
-            "r10_probe_score_mean": round(float(np.mean(r10_scores)), 4),
-            "r12_probe_score_mean": round(float(np.mean(r12_scores)), 4),
+            "r10_probe_score_mean": round(float(np.mean(r10_prof_unw)), 4),
+            "r12_probe_score_mean": round(float(np.mean(r12_prof_unw)), 4),
             "delta_probe_score": round(float(pt_unw["mean_diff"]), 4),
+            "probe_score_t": round(float(pt_unw["t"]), 3),
             "probe_score_p": round(float(pt_unw["p"]), 6),
-            "r10_stored_score_mean": round(float(np.mean(r10_stored)), 4),
-            "r12_stored_score_mean": round(float(np.mean(r12_stored)), 4),
-            "delta_stored_score": round(float(pt_stored["mean_diff"]), 4),
-            "stored_score_p": round(float(pt_stored["p"]), 6),
-            "r12_clean_stored_score_mean": round(float(np.mean([x["immune_score"] for x in clean_b])), 4) if clean_b else None,
-            "r12_ceiling_stored_score_mean": round(float(np.mean([x["immune_score"] for x in ceil_b])), 4) if ceil_b else None,
-            "r10_B2M_mean": round(float(np.mean(r10_b2m)), 4),
-            "r12_B2M_mean": round(float(np.mean(r12_b2m)), 4),
-            "r10_PPP1R15A_mean": round(float(np.mean(r10_ppp)), 4),
-            "r12_PPP1R15A_mean": round(float(np.mean(r12_ppp)), 4),
+            "r12_clean_probe_score_mean": (
+                round(float(np.mean([_probe_score_unweighted(x["genes"]) for x in clean_b])), 4) if clean_b else None
+            ),
+            "r12_ceiling_probe_score_mean": (
+                round(float(np.mean([_probe_score_unweighted(x["genes"]) for x in ceil_b])), 4) if ceil_b else None
+            ),
+            "r10_B2M_mean": round(float(np.mean(r10_prof_b2m)), 4),
+            "r12_B2M_mean": round(float(np.mean(r12_prof_b2m)), 4),
+            "r10_PPP1R15A_mean": round(float(np.mean(r10_prof_ppp)), 4),
+            "r12_PPP1R15A_mean": round(float(np.mean(r12_prof_ppp)), 4),
         })
 
     # 3. Round 13 Part 1 (tahoe sampling & deduplication ablation)
@@ -185,8 +215,8 @@ def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
         mean_up = float(np.mean([r["diag"]["n_raw_up"] for r in recs]))
         mean_dn = float(np.mean([r["diag"]["n_raw_down"] for r in recs]))
         up_dn_ratio = mean_up / max(1e-9, mean_dn)
-        raw_sc = float(np.mean([r["raw_immune_score"] for r in recs]))
-        dedup_sc = float(np.mean([r["dedup_immune_score"] for r in recs]))
+        raw_sc = float(np.mean([_probe_score_unweighted(r["raw_genes"]) for r in recs]))
+        dedup_sc = float(np.mean([_probe_score_unweighted(r["dedup_genes"]) for r in recs]))
         raw_ppp = float(np.mean([r["raw_genes"]["PPP1R15A"] for r in recs]))
         dedup_ppp = float(np.mean([r["dedup_genes"]["PPP1R15A"] for r in recs]))
         raw_b2m = float(np.mean([r["raw_genes"]["B2M"] for r in recs]))
@@ -206,8 +236,8 @@ def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
             "mean_raw_up": round(mean_up, 1),
             "mean_raw_down": round(mean_dn, 1),
             "up_to_down_ratio": round(up_dn_ratio, 3),
-            "raw_score_mean": round(raw_sc, 4),
-            "dedup_score_mean": round(dedup_sc, 4),
+            "raw_probe_score_mean": round(raw_sc, 4),
+            "dedup_probe_score_mean": round(dedup_sc, 4),
             "raw_B2M_mean": round(raw_b2m, 4),
             "dedup_B2M_mean": round(dedup_b2m, 4),
             "raw_PPP1R15A_mean": round(raw_ppp, 4),
@@ -273,7 +303,13 @@ def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
             "R03_ge_3000_tok_count": next(x["ge_3000_tok_count"] for x in per_round_tokens if x["round"] == "R03"),
             "R03_token_max": next(x["token_max"] for x in per_round_tokens if x["round"] == "R03"),
             "R03_logged_truncated_count": next(x["logged_truncated_count"] for x in per_round_tokens if x["round"] == "R03"),
-            "mechanism": "Under max_model_len=8192 with ~4,133-token input prompts, vLLM stops at the 8,192 total context ceiling (~4,059 generated tokens) rather than max_new_tokens=4096, so checking len(tokens) >= max_new_tokens falsely logs truncated=False.",
+            "not_truncated_ge_3900_by_round": partial_silent_rounds,
+            "mechanism": (
+                "Under max_model_len=8192 with ~4,133-token input prompts, vLLM stops at the 8,192 total "
+                "context ceiling (~3,900-4,059 generated tokens) rather than max_new_tokens=4096, so checking "
+                "gen_tokens >= max_new_tokens falsely logs truncated=False (affecting R02_4096, R03, R04-R08, "
+                "and rollout_v3)."
+            ),
         },
         "r12_8192tok_bimodal_audit": {
             "n_total": len(r12),

@@ -1,6 +1,6 @@
 # Foundation-Model Diagnostics Report: `google/cellgemma-e4b`
 
-This report catalogs quantitative failure modes of **`google/cellgemma-e4b`** across its `tahoe`, `k562`, and `dong` `ExpressionDecoder`s. Every statistic, exact two-sided `p`-value, Benjamini-Hochberg FDR `q`-value, table, and figure is recomputed directly from the SHA-256-verified raw execution records, raw control expression matrices, and pure experimental `Tahoe-100M` differential-expression tables in [`data/raw/`](data/raw/) via [`scripts/run_diagnostics.py`](scripts/run_diagnostics.py) (`results/diagnostics_report.json`).
+This report catalogs quantitative failure modes of **`google/cellgemma-e4b`** (HuggingFace commit `6212145e0131d3744171739ea5232afc6aaa7c76`) across its `tahoe`, `k562`, and `dong` `ExpressionDecoder`s. Every statistic, exact two-sided `p`-value, Benjamini-Hochberg FDR `q`-value, table, and figure is recomputed directly from the SHA-256-verified raw execution records, raw control expression matrices, and pure experimental `Tahoe-100M` differential-expression tables in [`data/raw/`](data/raw/) via [`scripts/run_diagnostics.py`](scripts/run_diagnostics.py) (`results/diagnostics_report.json`). Exact verbatim prompt templates, `vLLM`/`torch` setups, and per-round decoding parameters are documented in [`docs/inference_provenance.md`](docs/inference_provenance.md).
 
 All biological gene symbols (`B2M`, `HLA-A/B/C`, `CD274`, `PPP1R15A`, `WARS1`, etc.), cell lines, and perturbation labels are used strictly as numerical probe endpoints to characterize model calibration, autoregressive decoding behavior, input-distribution sensitivity, decoder architectural priors, and out-of-distribution (OOD) prompt composition.
 
@@ -55,13 +55,15 @@ When a gene symbol is absent from the LLM's generated `+GENE` / `-GENE` token st
 
 | Evaluation Cohort | `n` Drugs | `B2M` Pearson `r` (`p`) | `B2M` Spearman `rho` | `B2M` Sign Agree | `MHC3` Pearson `r` (`p`) | `MHC3` Spearman `rho` |
 |---|---:|---:|---:|---:|---:|---:|
-| `A549` R01 (PB20) | 8 | `-0.0174` (`0.967`) | `+0.1078` | 87.5% | `+0.5988` (`0.117`) | `+0.3810` |
+| `A549` R01 (PB20, 512/1024 cap) | 8 | `-0.0174` (`0.967`) | `+0.1078` | 87.5% | `+0.5988` (`0.117`) | `+0.3810` |
 | `A549` R09 extremes (PB20) | 7 | `-0.3092` (`0.500`) | `+0.0360` | 71.4% | `-0.0214` (`0.964`) | `+0.2857` |
 | **`A549` pooled (PB20, R03/R07/R09)** | **16** | **`-0.1280` (`0.637`)** | **`-0.0785`** | **68.8%** | **`+0.2375` (`0.376`)** | **`+0.1088`** |
 | `COLO 205` R09 extremes (SC) | 3 | `-0.0807` (`0.949`) | `-0.5000` | 66.7% | `-0.9234` (`0.251`) | `-0.5000` |
 | **`COLO 205` pooled (SC, R04/R07/R09)** | **11** | **`+0.2558` (`0.448`)** | **`-0.0091`** | **72.7%** | **`-0.1179` (`0.730`)** | **`-0.4000`** |
 | `COLO 205` PB20 subset (R10/R13 R0) | 3 | `+0.8362` (`0.370`) | `+1.0000` | 66.7% | `+0.9121` (`0.269`) | `+1.0000` |
 | `HT-29` R06 (SC, underpowered) | 3 | `+0.9378` (`0.226`) | `+1.0000` | 100.0% | `+0.9445` (`0.213`) | `+0.5000` |
+
+*Cohort selection note:* `A549_pooled_PB20` includes all `16` compounds in `tahoe_panel_de_0p5uM.json` executed on `A549` at the `4,096`-token `PB20` cap (`R03`, `R07`, `R09`); the 17th `A549` panel compound (`Trametinib`) was run on `A549` only at the `1,024`-token `R01` cap and is evaluated in `A549_R01_PB20`.
 
 - **Extreme compression beyond log-base unit mismatch:** `ExpressionDecoder` predicts natural-log (`log1p`) deltas whereas `Tahoe-100M` DE reports `log2FoldChange` (exact conversion factor `ln(2) = 0.693147`, or `1.442695x`). Across the 5 highest-amplitude `Tahoe-100M` positive perturbations in `A549` (`XRK3F2`, `GSK1059615`, `9-ING-41`, `Ipatasertib`, `ULK-101`), mean measured `B2M` is `+1.2678 log2FC` (`MHC3 = +3.0176`) vs. predicted `B2M = +0.05469 log1p` (`MHC3 = +0.04545`)—a **`23.18x` raw (`16.07x` log-base-aligned) `B2M` compression** and **`66.39x` raw (`46.02x` aligned) `MHC3` compression**, collapsing tightly onto `mean_delta_global["B2M"] = +0.05768`.
 - **Hard sign inversions:**
@@ -75,30 +77,34 @@ When a gene symbol is absent from the LLM's generated `+GENE` / `-GENE` token st
 
 ![Runaway Generation, Silent Truncation Bug, and Cap-Dependent Drift](figures/fig2_runaway_and_silent_truncation.png)
 
-### 2.1 Silent `max_model_len = 8192` Truncation Logging Bug
+### 2.1 Silent `max_model_len = 8192` Truncation Logging Bug (Full & Partial Undercount)
 
-Under `max_model_len = 8192` with ~`4,133`-token prompts, vLLM stops generation at the total context window (~`4,050–4,059` generated tokens) rather than `max_new_tokens = 4096`. Checking `gen_tokens >= max_new_tokens` instead of `finish_reason == "length"` silently logged `truncated = False`:
-- **`R03` (`A549` + `LoVo` PB20):** `309 / 450` (`68.7%`) runs generated `>= 3,000` tokens (max `4,059`), yet **`0 / 450` (`0.0%`)** were logged as truncated.
-- **`rollout_v3`:** `0 / 180` (`0.0%`) tumor turns and `0 / 180` (`0.0%`) T-cell turns were logged truncated (max `4,050` / `3,344` tok), whereas `rollout_v4` (with `max_model_len = 12288`) exposed **`63.33%` (`114/180`)** tumor truncation and **`87.78%` (`158/180`)** T-cell truncation.
+Under `max_model_len = 8192` with ~`4,133`-token prompts, vLLM halts generation at the total context ceiling (~`3,900–4,059` generated tokens) before reaching `max_new_tokens = 4096`. Checking `gen_tokens >= max_new_tokens` instead of `finish_reason == "length"` silently logged `truncated = False`:
+- **`R02` (`4,096`-token arm, `n = 150`):** `63.3%` (`95/150`) reached `>= 3,000` tok and **`41 / 150`** reached `>= 3,900` tok (max `4,010`), yet **`0 / 150` (`0.0%`)** were logged truncated. *(By contrast, `R02`'s `2,048`-token arm had `510` runs and logged `269/510 = 52.8%` truncated; `R01` ran at `512` tok in `stage_a` and `1,024` tok in `stage_b`.)*
+- **`R03` (`A549` + `LoVo` PB20, `n = 450`):** `309 / 450` (`68.7%`) runs generated `>= 3,000` tokens (`129 >= 3,900` tok, max `4,059`), yet **`0 / 450` (`0.0%`)** were logged truncated.
+- **Partial undercount across `R04`–`R08`:** Each of `R04`–`R08` still contained **`33–91`** runs with `gen_tokens >= 3,900` logged as `truncated = False` (`R04: 35`, `R05: 33`, `R06: 91`, `R07: 59`, `R08: 56`), compared to only **`1`** such run in `R11` (`max_model_len = 12288`, `finish_reason == "length"`).
+- **`rollout_v3`:** Logged `0.0%` (`0/175` executed tumor turns, `0/180` T-cell turns) despite reaching `4,050` / `3,344` tokens, whereas `rollout_v4` (`max_model_len = 12288`) exposed **`68.26%` (`114/167` executed)** tumor truncation and **`87.78%` (`158/180`)** T-cell truncation.
 
-### 2.2 Round 12 Bimodal Runaway Split & Paired `4096 -> 8192` Output Drift
+### 2.2 Round 12 Bimodal Runaway Split & Paired `4096 -> 8192` Output Drift (Profile-Level `df = 9`)
 
 Raising `max_new_tokens` from `4,096` (`R10`) to `8,192` (`R12`, `max_model_len = 12288`, `n = 240` PB20 runs) split generation sharply into two disjoint modes:
 - **Clean EOS completions:** `50 / 240` (`20.83%`), spanning `643–6,607` tokens (median `1,348`).
 - **Context-ceiling runaways:** `190 / 240` (`79.17%`), hitting `7,288–7,375` tokens (median `7,375`).
 
-| Cell Line | Perturbation Arm (`n = 30` pairs) | `R10` (4,096) Unweighted 4-Gene Score | `R12` (8,192) Unweighted 4-Gene Score | Paired Delta | Exact Paired `p` | `R12` Ceiling Hits | `R12` Clean Stored Mean |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `Hs 766T` | `Combo_Binimetinib+IFNG` | `+0.5583` | `+0.0546` | **`-0.5037`** | **`< 1e-6`** | `26/30` (86.7%) | `-0.0904` (`n=4`) |
-| `HT-29` | `Combo_Binimetinib+IFNG` | `+0.3575` | `+0.1733` | **`-0.1842`** | **`0.000003`** | `25/30` (83.3%) | `+0.3202` (`n=5`) |
-| `LOX-IMVI` | `Combo_Trametinib+IFNG` | `+0.2734` | `+0.2168` | `-0.0566` | `0.1764` | `22/30` (73.3%) | `+0.2960` (`n=8`) |
-| `COLO 205` | `Combo_Binimetinib+IFNG` | `+0.4232` | `+0.3971` | `-0.0261` | `0.7748` | `19/30` (63.3%) | `+0.6352` (`n=11`) |
-| `COLO 205` | `IFNG_alone` | `+0.1663` | `+0.2191` | `+0.0528` | `0.1892` | `17/30` (56.7%) | `+0.0019` (`n=13`) |
-| `HT-29` | `IFNG_alone` | `+0.1521` | `+0.1808` | `+0.0287` | `0.4623` | `26/30` (86.7%) | `+0.1809` (`n=4`) |
-| `Hs 766T` | `IFNG_alone` | `+0.1171` | `+0.1605` | `+0.0434` | `0.4192` | `30/30` (100.0%) | `None` (`n=0`) |
-| `LOX-IMVI` | `IFNG_alone` | `+0.0560` | `+0.0668` | `+0.0108` | `0.7075` | `25/30` (83.3%) | `-0.0625` (`n=5`) |
+To avoid seed-level pseudoreplication, paired comparisons average the `3` seeds per `cell_idx` before testing (`n = 10` profiles, `df = 9`; all scores recomputed with the unweighted 4-gene probe sum `B2M + HLA-A + HLA-B + HLA-C - max(0, CD274)`):
 
-Expanding the token cap alone inverted or collapsed previously high-scoring arms on identical inputs (`Hs 766T Combo`: `90.2%` drop; `HT-29 Combo`: `51.5%` drop), proving that truncated 4,096-token outputs are cap-confounded artifacts.
+| Cell Line | Perturbation Arm (`10` profiles, `30` runs, `df = 9`) | `R10` (4,096) Probe Score | `R12` (8,192) Probe Score | Paired Delta | Exact Paired `t` / `p` (`df = 9`) | `R12` Ceiling Hits | `R12` Clean Probe Mean |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `Hs 766T` | `Combo_Binimetinib+IFNG` | `+0.5583` | `+0.0546` | **`-0.5037`** | **`-13.501` / `< 1e-6`** | `26/30` (86.7%) | `-0.0907` (`n=4`) |
+| `HT-29` | `Combo_Binimetinib+IFNG` | `+0.3575` | `+0.1733` | **`-0.1842`** | **`-4.508` / `0.001473`** | `25/30` (83.3%) | `+0.3199` (`n=5`) |
+| `LOX-IMVI` | `Combo_Trametinib+IFNG` | `+0.2734` | `+0.2168` | `-0.0565` | `-1.417` / `0.1901` | `22/30` (73.3%) | `+0.2956` (`n=8`) |
+| `COLO 205` | `Combo_Binimetinib+IFNG` | `+0.4232` | `+0.3971` | `-0.0261` | `-0.281` / `0.7849` | `19/30` (63.3%) | `+0.6348` (`n=11`) |
+| `COLO 205` | `IFNG_alone` | `+0.1663` | `+0.2191` | `+0.0528` | `+1.300` / `0.2259` | `17/30` (56.7%) | `+0.0016` (`n=13`) |
+| `HT-29` | `IFNG_alone` | `+0.1521` | `+0.1808` | `+0.0287` | `+0.645` / `0.5350` | `26/30` (86.7%) | `+0.1805` (`n=4`) |
+| `Hs 766T` | `IFNG_alone` | `+0.1171` | `+0.1605` | `+0.0434` | `+0.871` / `0.4066` | `30/30` (100.0%) | `None` (`n=0`) |
+| `LOX-IMVI` | `IFNG_alone` | `+0.0560` | `+0.0668` | `+0.0108` | `+0.465` / `0.6533` | `25/30` (83.3%) | `-0.0629` (`n=5`) |
+
+Expanding the token cap alone collapsed previously high-scoring arms on identical inputs (`Hs 766T Combo`: `90.2%` drop, `p < 1e-6`; `HT-29 Combo`: `51.5%` drop, `p = 0.0015`), proving that truncated 4,096-token outputs are cap-confounded artifacts.
 
 ---
 
@@ -151,23 +157,23 @@ Comparing `14` identical `(cell_line, perturbation)` arms run on sparse single-c
 ### 4.2 Control Pseudoreplication & Legacy Composite-Metric Drift
 
 - **Control pseudoreplication across all `10` cohorts:** Every raw control expression matrix in `data/raw/controls/` consists of pseudobulks resampled from `2–3` DMSO wells on a single plate (`tahoe`, `9` lines, `19,720` genes, `nnz = 5,732–9,776`) or `1` `PBMC3k` donor (`dong`, `10` PB15 profiles, `14,985` genes, `nnz = 3,901–4,350`). Pairwise Pearson correlation across profiles within each cohort spans **`r = 0.7704–0.9253`** (`tahoe`) and **`r = 0.8868–0.9168`** (`dong`, mean `0.9048`). Treating these correlated draws as independent biological replicates inflates nominal significance.
-- **Legacy `immune_score` formula drift:** Direct audit of the stored legacy `immune_score` field against per-gene arrays reveals exact formula drift from `0.25x GPNMB` in `R09–R10` (`MAE = 0.00000`) to `1.00x GPNMB` in `R11–R13` (`MAE = 0.00000`, max discrepancy vs. unweighted 4-gene probe sum = `0.04553` in `R12`). All cross-round comparisons in this repository recompute the unweighted 4-gene probe sum (`B2M + HLA-A + HLA-B + HLA-C - max(0, CD274)`) directly from raw gene arrays.
+- **Legacy `immune_score` formula drift:** Direct audit of the stored legacy `immune_score` field against per-gene arrays reveals exact formula drift from `0.25x GPNMB` in `R09–R10` (`MAE = 0.00000`) to `1.00x GPNMB` in `R11–R13` (`MAE = 0.00000`, max discrepancy vs. unweighted 4-gene probe sum = `0.04553` in `R12`). All cross-round comparisons throughout this repository recompute the unweighted 4-gene probe sum (`B2M + HLA-A + HLA-B + HLA-C - max(0, CD274)`) directly from raw gene arrays.
 
 ---
 
 ## 5. `K562` `ExpressionDecoder` Length-Feature Confound, Constant Collapse & Prior Hallucination (`n = 280`)
 
-![K562 Decoder Length Confound, Constant Collapse, and Exact R7 top_up](figures/fig5_k562_decoder_length_and_priors.png)
+![K562 Decoder Length Confound, Constant Collapse, and Empirical R7 top_up](figures/fig5_k562_decoder_length_and_priors.png)
 
 - **Severe truncation across both caps:** `239 / 240` (`99.58%`) runs in `R01–R06` hit the `512`-token cap; `33 / 40` (`82.50%`) runs in `R07` still hit the `1,536`-token cap.
-- **Architectural length-feature confound (`512 -> 1,536` tok):** Because `ExpressionDecoder`'s MLP consumes `[is_up, rank, len(up), len(down)]`, expanding `max_new_tokens` from `512` to `1,536` on identical perturbations scaled predicted `WARS1` by **`1.70x–2.16x`**:
-  - `PTPN2_EGFR_DKD`: `+0.1850 -> +0.3992` (**`2.16x`**, exact paired `p = 0.000003`)
-  - `PTPN2_SOCS1_DKD`: `+0.1774 -> +0.3220` (**`1.82x`**, exact paired `p = 0.0244`)
-  - `PTPN2_ADAR_DKD`: `+0.1487 -> +0.2531` (**`1.70x`**, exact paired `p = 0.2661`)
-  - `SOCS1_STAT1_DKD`: `+0.0408 -> +0.0408` (**`1.00x`**, constant fallback at both caps)
+- **Architectural length-feature confound (`512 -> 1,536` tok, cell-level `df = 4`):** Because `ExpressionDecoder`'s MLP consumes `[is_up, rank, len(up), len(down)]`, expanding `max_new_tokens` from `512` to `1,536` on identical perturbations scaled predicted `WARS1` by **`1.70x–2.16x`** (averaging the `2` seeds per baseline cell before testing, `n = 5` cells, `df = 4`; `R03` and `R04` produced identical deterministic outputs for `PTPN2_EGFR_DKD` and are deduplicated):
+  - `PTPN2_EGFR_DKD` (`R03/R04 -> R07`): `+0.1850 -> +0.3992` (**`2.16x`**, `t = +12.658`, exact paired `p = 0.000224`)
+  - `PTPN2_SOCS1_DKD` (`R06 -> R07`): `+0.1774 -> +0.3220` (**`1.82x`**, `t = +1.966`, exact paired `p = 0.1207`, NS at `df = 4`)
+  - `PTPN2_ADAR_DKD` (`R05 -> R07`): `+0.1487 -> +0.2531` (**`1.70x`**, `t = +1.331`, exact paired `p = 0.2539`, NS at `df = 4`)
+  - `SOCS1_STAT1_DKD` (`R06 -> R07`): `+0.0408 -> +0.0408` (**`1.00x`**, `p = 1.0000`, constant fallback at both caps)
 - **Zero-variance constant collapse:** `5` unique perturbation arms (`HDAC1_KD`, `SETDB1_KD`, `MYC_KD`, `STAT1_KD`, and `SOCS1_STAT1_DKD` in both `R06` and `R07`) collapsed identically with **`sd = 0.0000`** to `mean_delta_global["WARS1"] = +0.0408`.
-- **Prompt-prior hallucination on absent target (`EGFR`):** `K562` is a myeloid leukemia line with negligible/absent `EGFR` expression, yet `PTPN2_EGFR_DKD` produced the single highest `WARS1` delta across all `28` arms (`+0.3992` at `1,536` tok; `+0.1850` at `512` tok), demonstrating text-prompt prior dominance over the baseline expression input.
-- **Raw recount correcting prior-report `R7` `top_up` inaccuracy:** Direct recount across all `40` `R07` runs yields: `DDIT4` (`26/40`), `IGFBP2` (`18/40`), `SLC3A2` (`18/40`), `CCPG1` (`17/40`), `MAP1B` (`7/40`), `SH3BGRL3` (`7/40`), `DDIT3` (`6/40`), `ANXA3` (`6/40`), `RGS16` (`6/40`), `GDF15` (`5/40`), `TXNIP` (`4/40`), `WARS1` (`4/40`). Contrary to unverified prior summaries, `CEBPB` (`2/40`) and `ATF5` (`2/40`) are rare.
+- **Prompt-prior hallucination on absent target (`EGFR`):** `K562` (DepMap/CCLE `ACH-000551`) is a myeloid leukemia line with negligible/absent `EGFR` expression, yet `PTPN2_EGFR_DKD` produced the single highest `WARS1` delta across all `28` arms (`+0.3992` at `1,536` tok; `+0.1850` at `512` tok), demonstrating text-prompt prior dominance over the baseline expression input.
+- **Empirical `R7` `top_up` frequency distribution (`n = 40` runs at `1,536` tok):** Direct counts across the top-5 upregulated gene lists show `DDIT4` (`26/40`), `IGFBP2` (`18/40`), `SLC3A2` (`18/40`), `CCPG1` (`17/40`), `MAP1B` (`7/40`), `SH3BGRL3` (`7/40`), `DDIT3` (`6/40`), `ANXA3` (`6/40`), `RGS16` (`6/40`), `GDF15` (`5/40`), `TXNIP` (`4/40`), and `WARS1` (`4/40`), with `CEBPB` and `ATF5` appearing in `2/40` runs each.
 
 ---
 
@@ -198,27 +204,27 @@ Prompting the cytokine-trained `dong` `ExpressionDecoder` (`PBMC3k` `CD8+` T-cel
 | `Panobinostat_0.5uM+Stim` | 80.0% | `-0.2407` (`0.5867` / `0.5867`) | `+0.2534` (`0.1479` / `0.3710`) | `+0.0540` (`0.3378` / `0.5338`) | `+0.1491` (`0.2590` / `0.7127`) |
 
 - **Nominal vs. FDR contrast:** On `dEff`, **`4 / 9`** arms cross nominal `p < 0.05`, yet **`0 / 9`** survive BH-FDR `q < 0.05` (`min q = 0.0833`). On `dExh` and `dPDCD1`, `1 / 9` crosses nominal `p < 0.05` (`0 / 9` BH-FDR); on `dGZMB`, `0 / 9` nominal and `0 / 9` BH-FDR.
-- **Sampling-regime instability (`R13 Part 2`, `n = 100` `dong` runs):** Changing temperature from `T = 0.7` (`R1`) to `T = 0.3` (`R3`) at `rp = 1.05` swung `Ipatasertib_0.25uM+Stim` `eff/exh` ratio from **`1.414`** (`60%` trunc) down to **`0.390`** (`80%` trunc), while `Binimetinib` hit `100%` truncation under `R1` and `Panobinostat` hit `100%` truncation under `R3`.
+- **Sampling-regime instability (`R13 Part 2`, `n = 100` `dong` runs):** Changing temperature from `T = 0.7` (`R1`) to `T = 0.3` (`R3`) at `rp = 1.05` swung `Ipatasertib_0.25uM+Stim` `ratio_of_means_eff_to_exh` from **`1.414`** (`60%` trunc) down to **`0.390`** (`80%` trunc; both `mean_eff_exh_ratio` and `ratio_of_means_eff_to_exh` are exported in `results/tables/dong_r13_regime_instability.csv`), while `Binimetinib` hit `100%` truncation under `R1` and `Panobinostat` hit `100%` truncation under `R3`.
 
 ### 6.3 Multi-Turn Autoregressive Rollouts (`v1`–`v4`)
 
-| Version | Trajectories | Executed Gens | Skipped 0-Tok Turns | Tumor Logged Trunc (%) | T-Cell Logged Trunc (%) | `CD274 >= 0.05` Gate Fires |
-|---|---:|---:|---:|---:|---:|---:|
-| `v1` | 60 | 338 | 22 | 1.67% (`3/180`) | 87.22% (`157/180`) | `2/180` (1.11%) |
-| `v2` | 60 | 351 | 9 | 3.89% (`7/180`) | 2.22% (`4/180`) | `3/180` (1.67%) |
-| `v3` | 60 | 355 | 5 | 0.00% (`0/180`*) | 0.00% (`0/180`*) | `3/180` (1.67%) |
-| `v4_pb20` | 60 | 347 | 13 | **63.33%** (`114/180`) | **87.78%** (`158/180`) | `6/180` (3.33%) |
+| Version | Trajectories | Executed Gens (Skipped 0-Tok) | Tumor Trunc (`% exec` / `% sched`) | T-Cell Trunc (`% exec` / `% sched`) | `CD274 >= 0.05` Gate Fires |
+|---|---:|---:|---:|---:|---:|
+| `v1` | 60 | 338 (22) | `3/158` (`1.90%` / `1.67%`) | `157/180` (`87.22%` / `87.22%`) | `2/180` (1.11%) |
+| `v2` | 60 | 351 (9) | `7/171` (`4.09%` / `3.89%`) | `4/180` (`2.22%` / `2.22%`) | `3/180` (1.67%) |
+| `v3` | 60 | 355 (5) | `0/175` (`0.00%`* / `0.00%`*) | `0/180` (`0.00%`* / `0.00%`*) | `3/180` (1.67%) |
+| `v4_pb20` | 60 | 347 (13) | **`114/167` (`68.26%` / `63.33%`)** | **`158/180` (`87.78%` / `87.78%`)** | `6/180` (3.33%) |
 
 *\*`v3` logged `0.0%` due to the silent `max_model_len = 8192` bug (tumor max `4,050` tok, T-cell max `3,344` tok).*
 
-- **Degenerate feedback gate:** Because `CD274` collapses to `mean_delta_global` (`0.00119`) in `94.71%` of `tahoe` predictions, the `CD274 >= 0.05` feedback gate fired in only **`14 / 720` (`1.94%`)** tumor turns across all four rollout versions.
-- **Prompt-template violation & non-replication:** Turns 2–3 condition on model-predicted states tagged `'Source == Mean Global prediction'` (OOD relative to single-turn experimental training prompts). In `v4_pb20`, paired Turn-3 contrasts vs. matched `Untreated` controls (`n = 5` pairs, `df = 4`) yield **`0 / 4`** arms significant on `eff/exh` ratio (`p = 0.098–0.758`), `0 / 4` on `effector_score` (`p = 0.093–0.908`), and `0 / 4` on `tumor_score` (`p = 0.063–0.704`).
+- **Degenerate feedback gate:** Because `CD274` collapses to `mean_delta_global` (`0.00119`) in `94.71%` of `tahoe` predictions, the `CD274 >= 0.05` feedback gate fired in only **`14 / 720` (`1.94%`)** tumor slots across all four rollout versions.
+- **Prompt-template violation & non-replication:** Turns 2–3 condition on model-predicted states tagged `'Source == Mean Global prediction'` (OOD relative to single-turn experimental training prompts; see [`docs/inference_provenance.md`](docs/inference_provenance.md) §3.5). In `v4_pb20`, paired Turn-3 contrasts vs. matched `Untreated` controls (`n = 5` pairs, `df = 4`, unweighted 4-gene tumor score) yield **`0 / 4`** arms significant on `eff/exh` ratio (`p = 0.098–0.758`), `0 / 4` on `effector_score` (`p = 0.093–0.908`), and `0 / 4` on `tumor_score` (`p = 0.063–0.704`).
 
 ---
 
 ## 7. Reproducibility & Engineering Recommendations
 
-See [`docs/inference_guardrails.md`](docs/inference_guardrails.md) for concrete inference and evaluation guardrails derived directly from these findings. All numbers in this document can be independently reproduced and checked via:
+See [`docs/inference_guardrails.md`](docs/inference_guardrails.md) for concrete inference and evaluation guardrails and [`docs/inference_provenance.md`](docs/inference_provenance.md) for exact model/prompt/runner provenance. All numbers in this document can be independently reproduced and checked via:
 
 ```bash
 python scripts/run_diagnostics.py

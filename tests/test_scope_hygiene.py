@@ -20,6 +20,12 @@ class TestScopeHygiene(unittest.TestCase):
             msg="Therapeutic/claim framing violations found:\n" + "\n".join(violations),
         )
 
+    def test_no_dangling_prior_report_references(self) -> None:
+        for rel in ("README.md", "DIAGNOSTICS_REPORT.md", "scripts/build_figures.py"):
+            txt = (REPO_ROOT / rel).read_text(encoding="utf-8").lower()
+            for phrase in ("prior-report", "prior report", "prior claim", "unverified prior"):
+                self.assertNotIn(phrase, txt, f"Dangling reference {phrase!r} found in {rel}")
+
     def test_legitimate_probe_and_dataset_nouns_present(self) -> None:
         report_md = (REPO_ROOT / "DIAGNOSTICS_REPORT.md").read_text(encoding="utf-8")
         for expected_noun in [
@@ -40,8 +46,9 @@ class TestScopeHygiene(unittest.TestCase):
         ]:
             self.assertIn(expected_noun, report_md, f"Expected factual probe/dataset noun missing: {expected_noun}")
 
-    def test_required_caveats_present_in_report(self) -> None:
+    def test_required_caveats_and_provenance_links_present(self) -> None:
         report_md = (REPO_ROOT / "DIAGNOSTICS_REPORT.md").read_text(encoding="utf-8")
+        readme_md = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         # 1. Explicit train-set overlap asymmetry
         self.assertIn("fine-tuning corpus", report_md)
         self.assertIn("potentially in-corpus", report_md)
@@ -52,6 +59,10 @@ class TestScopeHygiene(unittest.TestCase):
         self.assertIn("1` drug", report_md)
         self.assertIn("1` cell line", report_md)
         self.assertIn("11` genes", report_md)
+        # 4. Provenance doc exists and is linked from README & DIAGNOSTICS_REPORT
+        self.assertTrue((REPO_ROOT / "docs" / "inference_provenance.md").is_file())
+        self.assertIn("inference_provenance.md", readme_md)
+        self.assertIn("inference_provenance.md", report_md)
 
 
 if __name__ == "__main__":

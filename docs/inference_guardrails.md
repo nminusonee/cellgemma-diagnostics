@@ -8,11 +8,11 @@ Engineering checklist derived strictly from raw diagnostic audits (`results/diag
 
 - **Set `max_model_len >= 12288` whenever `max_new_tokens >= 4096`.**
   - Under `max_model_len = 8192` with ~`4,133`-token input prompts, vLLM hits the total context ceiling around `4,050–4,059` generated tokens before reaching `max_new_tokens = 4096`.
-  - Naive truncation checks (`len(gen_tokens) >= max_new_tokens`) silently fail: Round 3 logged `0 / 450` (`0.0%`) truncated even though `309 / 450` (`68.7%`) runs exceeded `3,000` tokens (max `4,059`); `rollout_v3` logged `0 / 180` (`0.0%`) truncated vs. `63.3%` tumor / `87.8%` T-cell in `rollout_v4`.
+  - Naive truncation checks (`len(gen_tokens) >= max_new_tokens`) silently fail: `R02_4096` (`41/150 >= 3,900` tok) and `R03` (`309/450 >= 3,000` tok, `129 >= 3,900` tok, max `4,059`) both logged `0.0%` truncated; `R04`–`R08` each silently undercounted `33–91` ceiling runs (`truncated=False` with `gen_tokens >= 3,900`), and `rollout_v3` logged `0.0%` truncated vs. `68.26%` of executed tumor turns (`114/167`) and `87.78%` of T-cell turns (`158/180`) in `rollout_v4`.
 - **Always check `finish_reason == "length"` directly** (never rely on token-count threshold comparison alone) and persist `gen_tokens`, `prompt_tokens`, `max_model_len`, and `finish_reason` on every record.
 - **Do not assume raising `max_new_tokens` eliminates runaway generation.**
   - Expanding `max_new_tokens` from `4,096` (Round 10) to `8,192` (Round 12, `max_model_len = 12288`) produced a bimodal split: `50 / 240` (`20.8%`) clean EOS completions (`643–6,607` tok, median `1,348`) vs. `190 / 240` (`79.2%`) ceiling hits (`7,288–7,375` tok, median `7,375`).
-  - Raising the token cap significantly alters decoded gene amplitudes on identical inputs (e.g., `Hs 766T Combo_Binimetinib+IFNG`: `+0.5583 -> +0.0546`, `p < 1e-6`; `HT-29 Combo_Binimetinib+IFNG`: `+0.3575 -> +0.1733`, `p = 3e-6`). Treat any arm with high truncation (`>20%`) as uncalibrated and non-comparable across cap settings.
+  - Raising the token cap significantly alters decoded gene amplitudes on identical inputs at profile-level `df = 9` (e.g., `Hs 766T Combo_Binimetinib+IFNG`: `+0.5583 -> +0.0546`, `p < 1e-6`; `HT-29 Combo_Binimetinib+IFNG`: `+0.3575 -> +0.1733`, `p = 0.0015`). Treat any arm with high truncation (`>20%`) as uncalibrated and non-comparable across cap settings.
 
 ## 2. Sampling Parameters & Duplicate-Token Handling
 
@@ -38,7 +38,7 @@ Engineering checklist derived strictly from raw diagnostic audits (`results/diag
   - Across `K562`, `5` distinct perturbation arms (`HDAC1_KD`, `SETDB1_KD`, `MYC_KD`, `STAT1_KD`, `SOCS1_STAT1_DKD`) collapsed identically with `sd = 0.0000` to `mean_delta_global["WARS1"] = +0.0408`.
   - Report the non-fallback activation rate (`pct_non_fallback`) alongside every gene mean; exclude or flag genes with `>80%` exact fallback from downstream ranking or threshold gates.
 - **Account for `ExpressionDecoder`'s list-length MLP features (`[is_up, rank, len(up), len(down)]`).**
-  - Because `len(up)` and `len(down)` are explicit MLP inputs, changing `max_new_tokens` directly rescales decoded deltas even for identical prompts: `K562` `WARS1` jumped `1.70x–2.16x` from `512` tok (`99.58%` truncated) to `1,536` tok (`82.5%` truncated).
+  - Because `len(up)` and `len(down)` are explicit MLP inputs, changing `max_new_tokens` directly rescales decoded deltas even for identical prompts: `K562` `WARS1` shifted `1.70x–2.16x` from `512` tok (`99.58%` truncated) to `1,536` tok (`82.5%` truncated; cell-level `df = 4`: `PTPN2_EGFR_DKD` `p = 0.0002`, `PTPN2_SOCS1_DKD` `p = 0.121` NS).
 - **Verify baseline target expression before interpreting perturbation prompts.**
   - `K562` expresses negligible/absent `EGFR`, yet `PTPN2_EGFR_DKD` produced the single highest `WARS1` delta (`+0.3992` at `1,536` tok), exposing text-prompt prior hallucination decoupled from the input expression vector.
 - **Never use `tahoe` outputs for across-perturbation ranking or threshold-gated feedback loops without external recalibration.**

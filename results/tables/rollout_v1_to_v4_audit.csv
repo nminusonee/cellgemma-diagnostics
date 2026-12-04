@@ -1,5 +1,5 @@
-version,n_trajectories,scheduled_slots,executed_generations,skipped_zero_token_turns,tumor_logged_trunc_count,tumor_logged_trunc_pct,tcell_logged_trunc_count,tcell_logged_trunc_pct,tumor_max_tokens,tcell_max_tokens,cd274_gate_ge_0p05_count,cd274_gate_ge_0p05_pct
-v1,60,360,338,22,3,1.67,157,87.22,4096,2048,2,1.11
-v2,60,360,351,9,7,3.89,4,2.22,4096,4096,3,1.67
-v3,60,360,355,5,0,0.0,0,0.0,4050,3344,3,1.67
-v4_pb20,60,360,347,13,114,63.33,158,87.78,4096,4096,6,3.33
+version,n_trajectories,scheduled_slots,executed_generations,tumor_executed_turns,tcell_executed_turns,skipped_zero_token_turns,tumor_logged_trunc_count,tumor_trunc_pct_of_executed,tumor_trunc_pct_of_scheduled,tcell_logged_trunc_count,tcell_trunc_pct_of_executed,tcell_trunc_pct_of_scheduled,tumor_max_tokens,tcell_max_tokens,cd274_gate_ge_0p05_count,cd274_gate_ge_0p05_pct
+v1,60,360,338,158,180,22,3,1.9,1.67,157,87.22,87.22,4096,2048,2,1.11
+v2,60,360,351,171,180,9,7,4.09,3.89,4,2.22,2.22,4096,4096,3,1.67
+v3,60,360,355,175,180,5,0,0.0,0.0,0,0.0,0.0,4050,3344,3,1.67
+v4_pb20,60,360,347,167,180,13,114,68.26,63.33,158,87.78,87.78,4096,4096,6,3.33

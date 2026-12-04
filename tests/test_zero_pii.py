@@ -1,11 +1,12 @@
-"""Automated zero-PII and binary PNG metadata hygiene test suite.
+"""Portable public zero-PII, packaging, and binary PNG metadata hygiene tests.
 
-Never hardcodes any real personal name or OS username in test source;
-delegates dynamic OS-identity detection to scripts/check_hygiene.py.
+Runs deterministic static checks (safe on any contributor's machine regardless of OS username/hostname).
+Maintainers can additionally run `python scripts/check_hygiene.py --check-local-identity` pre-push.
 """
 from __future__ import annotations
 
 import sys
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -16,8 +17,8 @@ import check_hygiene  # noqa: E402
 
 
 class TestZeroPII(unittest.TestCase):
-    def test_zero_pii_across_entire_repo(self) -> None:
-        violations = check_hygiene.check_zero_pii(REPO_ROOT)
+    def test_zero_static_pii_across_repo(self) -> None:
+        violations = check_hygiene.check_zero_pii(REPO_ROOT, check_local_identity=False)
         self.assertEqual(
             violations,
             [],
@@ -40,11 +41,15 @@ class TestZeroPII(unittest.TestCase):
             chunks = check_hygiene.inspect_png_text_chunks(p)
             self.assertEqual(chunks, [], f"PNG metadata chunks found in {name}: {chunks}")
 
-    def test_pseudonym_allowed_and_no_kaggle_metadata(self) -> None:
-        pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn("nminusonee", pyproject)
-        kaggle_files = list(REPO_ROOT.rglob("kernel-metadata.json"))
-        self.assertEqual(kaggle_files, [])
+    def test_license_and_pyproject_metadata_valid(self) -> None:
+        lic = REPO_ROOT / "LICENSE.md"
+        self.assertTrue(lic.is_file(), "LICENSE.md is missing")
+        self.assertIn("MIT License", lic.read_text(encoding="utf-8"))
+
+        pyproject_data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertEqual(pyproject_data["project"]["license"], {"file": "LICENSE.md"})
+        self.assertEqual(pyproject_data["project"]["authors"][0]["name"], "nminusonee")
+        self.assertEqual(list(REPO_ROOT.rglob("kernel-metadata.json")), [])
 
 
 if __name__ == "__main__":

@@ -412,6 +412,11 @@ def run_calibration_audit(repo_root: Path) -> dict[str, Any]:
     mean_gt_top5_mhc = float(np.mean([r["gt_MHC3"] for r in top5_rows]))
     mean_pr_top5_mhc = float(np.mean([r["pred_MHC3"] for r in top5_rows]))
 
+    b2m_comp_raw = round(mean_gt_top5_b2m / max(1e-9, mean_pr_top5_b2m), 2)
+    b2m_comp_aligned = round((mean_gt_top5_b2m * math.log(2.0)) / max(1e-9, mean_pr_top5_b2m), 2)
+    mhc_comp_raw = round(mean_gt_top5_mhc / max(1e-9, mean_pr_top5_mhc), 2)
+    mhc_comp_aligned = round((mean_gt_top5_mhc * math.log(2.0)) / max(1e-9, mean_pr_top5_mhc), 2)
+
     # Hard sign inversions (specifically tracking Tofacitinib across all 3 arms, plus Encorafenib & Panobinostat)
     tofa_a549 = next(r for r in a549_r9_rows if r["drug"] == "Tofacitinib")
     tofa_colo_sc = next(r for r in colo_r9_rows if r["drug"] == "Tofacitinib")
@@ -446,8 +451,18 @@ def run_calibration_audit(repo_root: Path) -> dict[str, Any]:
             "ground_truth_units": "base-2 log2FoldChange",
             "ln2_factor": round(math.log(2.0), 6),
             "inv_ln2_factor": round(1.0 / math.log(2.0), 6),
-            "note": "Exact scale conversion is 1.442695x; observed top-5 compression (~20x-37x) far exceeds the 1.44x log-base difference.",
+            "note": (
+                f"Exact scale conversion is 1.442695x; observed top-5 compression "
+                f"({b2m_comp_raw:.2f}x raw / {b2m_comp_aligned:.2f}x log1p-aligned on B2M; "
+                f"{mhc_comp_raw:.2f}x raw / {mhc_comp_aligned:.2f}x log1p-aligned on MHC3) "
+                f"far exceeds the 1.44x log-base difference."
+            ),
         },
+        "cohort_selection_note": (
+            "A549_pooled_PB20 evaluates all 16 compounds in tahoe_panel_de_0p5uM.json executed on A549 "
+            "at the 4,096-token PB20 cap across R03, R07, and R09; the 17th compound in the A549 panel "
+            "(Trametinib) was executed on A549 only in R01 (1,024-token cap) and is evaluated in A549_R01_PB20."
+        ),
         "mean_delta_global_fallback": fallback_stats,
         "experimental_ground_truth_spans": experimental_spans,
         "within_perturbation_concordance": {
@@ -470,16 +485,12 @@ def run_calibration_audit(repo_root: Path) -> dict[str, Any]:
             "top5_A549_drugs": top5_names,
             "top5_mean_gt_B2M_log2fc": round(mean_gt_top5_b2m, 4),
             "top5_mean_pred_B2M_log1p": round(mean_pr_top5_b2m, 5),
-            "top5_B2M_compression_ratio_raw": round(mean_gt_top5_b2m / max(1e-9, mean_pr_top5_b2m), 2),
-            "top5_B2M_compression_ratio_log1p_aligned": round(
-                (mean_gt_top5_b2m * math.log(2.0)) / max(1e-9, mean_pr_top5_b2m), 2
-            ),
+            "top5_B2M_compression_ratio_raw": b2m_comp_raw,
+            "top5_B2M_compression_ratio_log1p_aligned": b2m_comp_aligned,
             "top5_mean_gt_MHC3_log2fc": round(mean_gt_top5_mhc, 4),
             "top5_mean_pred_MHC3_log1p": round(mean_pr_top5_mhc, 5),
-            "top5_MHC3_compression_ratio_raw": round(mean_gt_top5_mhc / max(1e-9, mean_pr_top5_mhc), 2),
-            "top5_MHC3_compression_ratio_log1p_aligned": round(
-                (mean_gt_top5_mhc * math.log(2.0)) / max(1e-9, mean_pr_top5_mhc), 2
-            ),
+            "top5_MHC3_compression_ratio_raw": mhc_comp_raw,
+            "top5_MHC3_compression_ratio_log1p_aligned": mhc_comp_aligned,
             "negative_extremes_A549": neg_rows,
         },
         "hard_sign_inversions": sign_inversions,

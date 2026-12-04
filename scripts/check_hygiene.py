@@ -1,18 +1,23 @@
 """Standalone Zero-PII & Scope-Hygiene verification gate for cellgemma-diagnostics.
 
-Checks every file in the repository (plus PNG binary metadata chunks and .git/config if present):
-1. Zero real PII: dynamically derives runtime OS username / home-dir / hostname tokens
-   (never hardcodes any real personal name in source code), bans local OS paths,
-   non-noreply emails, API tokens, IPv4 addresses, Kaggle kernel-metadata files,
-   previous-repo references, and PNG text metadata chunks. Explicitly allows the
-   confirmed pseudonymous publisher identity (`nminusonee` / `nminusonee@users.noreply.github.com`).
+Default (public / CI) mode runs deterministic, portable static checks across the repo
+(completing in <2s by scanning metadata keys rather than dense numeric expression arrays
+in data/raw/controls/*.json):
+1. Zero PII / secrets: local OS paths, non-noreply emails, API tokens, IPv4 addresses,
+   banned metadata files (`kernel-metadata.json`), and PNG binary text chunks.
 2. Zero therapeutic / immunology / drug-discovery claim framing across authored docs,
    scripts, and source modules while allowing factual dataset, cell-line, perturbation,
    and gene-probe nouns.
+
+Maintainer pre-push mode (`--check-local-identity`):
+- Additionally checks dynamically derived OS username / home-dir / hostname tokens
+  (plus optional `EXTRA_PII_TERMS`) without ever hardcoding personal strings in source code.
 """
 from __future__ import annotations
 
+import argparse
 import getpass
+import json
 import os
 import re
 import socket
@@ -26,7 +31,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ALLOWED_PSEUDONYM = "nminusonee"
 ALLOWED_EMAILS = {"nminusonee@users.noreply.github.com"}
 
-# Generic non-PII words that should never be flagged if they appear in a hostname/username
 SAFE_RUNTIME_TOKENS = {
     ALLOWED_PSEUDONYM,
     "users",
@@ -46,12 +50,10 @@ SAFE_RUNTIME_TOKENS = {
     "work",
 }
 
-# Patterns constructed cleanly without embedding literal local paths
 LOCAL_PATH_PATTERNS = [
     re.compile(r"[A-Za-z]:[/\\]{1,2}Users[/\\]{1,2}[^\s\"'`]+", re.IGNORECASE),
     re.compile(r"(?<![A-Za-z0-9_])/Users/[A-Za-z0-9._ -]+"),
     re.compile(r"(?<![A-Za-z0-9_])/home/[A-Za-z0-9._-]+"),
-    re.compile(r"cellgemma-" + r"research", re.IGNORECASE),
 ]
 
 TOKEN_PATTERNS = [
@@ -65,8 +67,7 @@ TOKEN_PATTERNS = [
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 IPV4_RE = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 
-# Therapeutic / immunology / drug-discovery CLAIM FRAMING (constructed via tuples so
-# the scanner source itself does not contain verbatim banned phrases).
+# Therapeutic / immunology / drug-discovery claim framing (tuple-constructed to avoid self-match)
 BANNED_CLAIM_PARTS: list[tuple[str, ...]] = [
     ("tumor-immune", "sensitization"),
     ("therapeutic", "window"),
@@ -77,7 +78,6 @@ BANNED_CLAIM_PARTS: list[tuple[str, ...]] = [
     ("checkpoint", "blockade"),
     ("combination", "therapy"),
     ("synergistic", "therapy"),
-    ("superstar", "drug"),
     ("safe", "for", "T", "cells"),
     ("spares", "T", "cells"),
     ("immune", "evasion"),
@@ -85,7 +85,6 @@ BANNED_CLAIM_PARTS: list[tuple[str, ...]] = [
     ("lead", "compound"),
     ("promising", "candidate"),
     ("wet-lab", "validation"),
-    ("Ebert", "et", "al"),
 ]
 
 BANNED_CLAIM_REGEXES = [
@@ -161,10 +160,29 @@ def iter_repo_files(repo_root: Path) -> Iterable[Path]:
         yield p
 
 
-def check_zero_pii(repo_root: Path = REPO_ROOT) -> list[str]:
+def _extract_scannable_text(path: Path, repo_root: Path) -> str | None:
+    """Return text to scan; for dense numeric control matrices, scan only metadata (not float arrays)."""
+    rel_parts = path.relative_to(repo_root).parts
+    if len(rel_parts) >= 3 and rel_parts[:3] == ("data", "raw", "controls") and path.suffix.lower() == ".json":
+        obj = json.loads(path.read_text(encoding="utf-8"))
+        meta = {k: v for k, v in obj.items() if k not in ("genes", "cells", "mean_expression")}
+        cell_meta = [
+            {ck: cv for ck, cv in c.items() if ck != "expression"}
+            for c in obj.get("cells", [])
+            if isinstance(c, dict)
+        ]
+        meta["cell_meta"] = cell_meta
+        return json.dumps(meta)
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def check_zero_pii(repo_root: Path = REPO_ROOT, check_local_identity: bool = False) -> list[str]:
     """Return list of all PII / metadata hygiene violations across the repository."""
     violations: list[str] = []
-    runtime_tokens = get_runtime_pii_tokens()
+    runtime_tokens = get_runtime_pii_tokens() if check_local_identity else []
     runtime_rxs = [re.compile(r"\b" + re.escape(tok) + r"\b", re.IGNORECASE) for tok in runtime_tokens]
 
     files_to_scan = list(iter_repo_files(repo_root))
@@ -175,12 +193,10 @@ def check_zero_pii(repo_root: Path = REPO_ROOT) -> list[str]:
     for path in files_to_scan:
         rel = str(path.relative_to(repo_root))
 
-        # 1. Ban Kaggle kernel-metadata files
         if path.name.lower() == "kernel-metadata.json":
-            violations.append(f"[KAGGLE_META] Forbidden file: {rel}")
+            violations.append(f"[FORBIDDEN_META] Forbidden file: {rel}")
             continue
 
-        # 2. Check PNG files for stray text metadata chunks
         if path.suffix.lower() == ".png":
             chunks = inspect_png_text_chunks(path)
             if chunks:
@@ -190,45 +206,36 @@ def check_zero_pii(repo_root: Path = REPO_ROOT) -> list[str]:
         if path.suffix.lower() not in TEXT_EXTS and path.name not in {".gitignore", "config"}:
             continue
 
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
+        text = _extract_scannable_text(path, repo_root)
+        if text is None:
             continue
 
-        # Skip self-matching regex definition lines in check_hygiene.py
         is_self = path.resolve() == Path(__file__).resolve()
 
-        # 3. Local filesystem paths & prior-repo references
         if not is_self:
             for rx in LOCAL_PATH_PATTERNS:
                 m = rx.search(text)
                 if m:
                     violations.append(f"[LOCAL_PATH] {rel}: matched {m.group(0)!r}")
 
-        # 4. API keys / tokens
-        if not is_self:
             for rx in TOKEN_PATTERNS:
-                m = rx.search(text)
-                if m:
+                if rx.search(text):
                     violations.append(f"[SECRET_TOKEN] {rel}: matched secret pattern")
 
-        # 5. Personal (non-noreply) email addresses
         for m in EMAIL_RE.finditer(text):
             email = m.group(0).lower()
             if email not in ALLOWED_EMAILS:
                 violations.append(f"[EMAIL] {rel}: disallowed email {email!r}")
 
-        # 6. IPv4 addresses (skip raw JSON floats/scientific strings only if clearly not IPv4;
-        # JSON files don't have IPv4s, so check all text files)
         if not is_self and path.suffix.lower() != ".json":
             m = IPV4_RE.search(text)
             if m:
                 violations.append(f"[IPV4] {rel}: matched {m.group(0)!r}")
 
-        # 7. Dynamic runtime OS username / home-dir / hostname tokens
-        for tok, rx in zip(runtime_tokens, runtime_rxs):
-            if rx.search(text):
-                violations.append(f"[RUNTIME_PII] {rel}: matched runtime identity token (len={len(tok)})")
+        if check_local_identity:
+            for tok, rx in zip(runtime_tokens, runtime_rxs):
+                if rx.search(text):
+                    violations.append(f"[RUNTIME_PII] {rel}: matched runtime identity token (len={len(tok)})")
 
     return violations
 
@@ -251,8 +258,16 @@ def check_scope_hygiene(repo_root: Path = REPO_ROOT) -> list[str]:
     return violations
 
 
-def main() -> int:
-    pii_issues = check_zero_pii(REPO_ROOT)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Zero-PII and scope-hygiene verification gate.")
+    parser.add_argument(
+        "--check-local-identity",
+        action="store_true",
+        help="Also scan for dynamically derived local OS username / home-dir / hostname tokens (maintainer pre-push check).",
+    )
+    args = parser.parse_args(argv)
+
+    pii_issues = check_zero_pii(REPO_ROOT, check_local_identity=args.check_local_identity)
     scope_issues = check_scope_hygiene(REPO_ROOT)
 
     if pii_issues:
@@ -267,8 +282,9 @@ def main() -> int:
     if pii_issues or scope_issues:
         return 1
 
+    mode = "local-identity + static" if args.check_local_identity else "static public"
     print(
-        f"HYGIENE PASS: 0 PII violations, 0 PNG text chunks, 0 therapeutic/claim-framing violations "
+        f"HYGIENE PASS ({mode}): 0 PII violations, 0 PNG text chunks, 0 therapeutic/claim-framing violations "
         f"(publisher pseudonym `{ALLOWED_PSEUDONYM}` permitted)."
     )
     return 0

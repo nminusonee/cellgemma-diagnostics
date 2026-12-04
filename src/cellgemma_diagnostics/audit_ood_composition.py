@@ -145,6 +145,8 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
         t_gzmb = paired_t_test([arm_pm[c]["gzmb"] for c in cis], [base_pm[c]["gzmb"] for c in cis])
 
         trunc_pct = 100.0 * sum(1 for r in recs if r["truncated"]) / len(recs)
+        eff_m = float(np.mean([arm_pm[c]["eff"] for c in cis]))
+        exh_m = float(np.mean([arm_pm[c]["exh"] for c in cis]))
         dong_rows.append({
             "condition": cond,
             "n_obs": len(recs),
@@ -152,9 +154,10 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
             "df": len(cis) - 1,
             "truncation_pct": round(trunc_pct, 1),
             "mean_gen_tokens": round(float(np.mean([r["gen_tokens"] for r in recs])), 1),
-            "eff_mean": round(float(np.mean([arm_pm[c]["eff"] for c in cis])), 4),
-            "exh_mean": round(float(np.mean([arm_pm[c]["exh"] for c in cis])), 4),
-            "eff_exh_ratio_mean": round(float(np.mean([arm_pm[c]["ratio"] for c in cis])), 3),
+            "eff_mean": round(eff_m, 4),
+            "exh_mean": round(exh_m, 4),
+            "mean_eff_exh_ratio": round(float(np.mean([arm_pm[c]["ratio"] for c in cis])), 3),
+            "ratio_of_means_eff_to_exh": round(eff_m / max(1e-9, exh_m), 3),
             "dEff": round(float(t_eff["mean_diff"]), 4),
             "dEff_t": round(float(t_eff["t"]), 3),
             "dEff_p_raw": round(float(t_eff["p"]), 6),
@@ -196,7 +199,8 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
     for (reg, cond), recs in sorted(p2_groups.items()):
         eff = float(np.mean([r["eff_sum"] for r in recs]))
         exh = float(np.mean([r["exh_sum"] for r in recs]))
-        ratio = eff / max(1e-9, exh)
+        ratio_of_means = eff / max(1e-9, exh)
+        mean_of_ratios = float(np.mean([r["eff_sum"] / max(0.25, r["exh_sum"]) for r in recs]))
         r13_dong_rows.append({
             "regime": reg,
             "condition": cond,
@@ -206,7 +210,8 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
             "mean_dup_tok_pct": round(float(np.mean([r["diag"]["duplicate_token_pct"] for r in recs])), 2),
             "eff_mean": round(eff, 4),
             "exh_mean": round(exh, 4),
-            "eff_to_exh_ratio": round(ratio, 3),
+            "mean_eff_exh_ratio": round(mean_of_ratios, 3),
+            "ratio_of_means_eff_to_exh": round(ratio_of_means, 3),
         })
 
     # 3. Multi-turn autoregressive rollout structural audit (v1..v4)
@@ -277,11 +282,15 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
             "n_trajectories": len(trajs),
             "scheduled_slots": tumor_turns + tcell_turns,
             "executed_generations": tumor_exec + tcell_exec,
+            "tumor_executed_turns": tumor_exec,
+            "tcell_executed_turns": tcell_exec,
             "skipped_zero_token_turns": ver_skipped,
             "tumor_logged_trunc_count": tumor_trunc,
-            "tumor_logged_trunc_pct": round(100.0 * tumor_trunc / max(1, tumor_turns), 2),
+            "tumor_trunc_pct_of_executed": round(100.0 * tumor_trunc / max(1, tumor_exec), 2),
+            "tumor_trunc_pct_of_scheduled": round(100.0 * tumor_trunc / max(1, tumor_turns), 2),
             "tcell_logged_trunc_count": tcell_trunc,
-            "tcell_logged_trunc_pct": round(100.0 * tcell_trunc / max(1, tcell_turns), 2),
+            "tcell_trunc_pct_of_executed": round(100.0 * tcell_trunc / max(1, tcell_exec), 2),
+            "tcell_trunc_pct_of_scheduled": round(100.0 * tcell_trunc / max(1, tcell_turns), 2),
             "tumor_max_tokens": max(tumor_toks) if tumor_toks else 0,
             "tcell_max_tokens": max(tcell_toks) if tcell_toks else 0,
             "cd274_gate_ge_0p05_count": ver_cd274_ge_005,
@@ -300,9 +309,11 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
             by_p[int(t["pair_idx"])].append(t)
         out = {}
         for pi, lst in sorted(by_p.items()):
-            # Turn 3 (index 2) endpoint metrics
+            # Turn 3 (index 2) endpoint metrics — recompute unweighted 4-gene tumor probe score directly from tracked_lfc
             out[pi] = {
-                "t3_tumor_score": float(np.mean([x["history"][-1]["tumor"]["immune_score"] for x in lst])),
+                "t3_tumor_score": float(
+                    np.mean([_probe_score_unweighted(x["history"][-1]["tumor"]["tracked_lfc"]) for x in lst])
+                ),
                 "t3_eff": float(np.mean([x["history"][-1]["tcell"]["effector_score"] for x in lst])),
                 "t3_exh": float(np.mean([x["history"][-1]["tcell"]["exhaustion_score"] for x in lst])),
                 "t3_ratio": float(np.mean([x["history"][-1]["tcell"]["eff_exh_ratio"] for x in lst])),
