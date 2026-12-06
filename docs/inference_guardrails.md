@@ -45,7 +45,7 @@ Engineering checklist derived strictly from raw diagnostic audits (`results/diag
 - **Verify baseline target expression before interpreting perturbation prompts.**
   - `K562` expresses negligible/absent `EGFR`, yet `PTPN2_EGFR_DKD` produced the single highest `WARS1` delta (`+0.3992` at `1,536` tok), exposing text-prompt prior hallucination decoupled from the input expression vector.
 - **Never use `tahoe` outputs for across-perturbation ranking or threshold-gated feedback loops without external recalibration.**
-  - Across-perturbation ranking fails even on the fine-tuning corpus (`A549` pooled PB20 `n = 16`: `B2M r = -0.1280`, `rho = -0.0785`; top-5 positive extremes compressed `23.18x` raw / `16.07x` log-base-aligned on `B2M`; `Tofacitinib` sign-inverts positive across all 3 tested contexts).
+  - Across-perturbation ranking fails even on the fine-tuning corpus (`A549` pooled PB20 `n = 16`: `B2M r = -0.1280`, `rho = -0.0785`; top-5 positive extremes compressed `23.18x` raw / `16.07x` log-base-aligned on `B2M`; `Tofacitinib` sign-inverts positive across all 3 tested contexts; note that our `tahoe` small-molecule runs used PubChem Kekulé SMILES and require re-validation under RDKit canonical aromatic SMILES—see [`docs/inference_provenance.md`](inference_provenance.md) §5.1).
   - Threshold gates anchored to inert genes (`CD274 >= 0.05` fired in only `14 / 720 = 1.94%` of rollout turns) silently disable feedback pathways.
 
 ## 5. Evaluation, Units & Statistical Hygiene

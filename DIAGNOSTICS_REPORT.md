@@ -39,17 +39,17 @@ When a gene symbol is absent from the LLM's generated `+GENE` / `-GENE` token st
 
 | Gene Probe | Exact Mode Value (`log1p`) | Exact Mode Count / 5,430 | Mode Collapse (%) | Exact Zero Count (%) | Predicted Range (`min` to `max`) |
 |---|---:|---:|---:|---:|---:|
-| `GPNMB` | `+0.00035` | 5,346 | 98.45% | 0 (0.00%) | `[-0.00055, +0.26430]` |
+| `GPNMB` | `+0.00035` | 5,351 | 98.55% | 49 (0.90%) | `[-0.02650, +0.10336]` |
 | `CD274` | `+0.00119` | **5,143** | **94.71%** | **90 (1.66%)** | `[-0.05379, +0.20972]` |
-| `IRF1` | `+0.00215` | 4,335 | 79.83% | 0 (0.00%) | `[-0.31259, +0.71306]` |
-| `MYC` | `+0.00037` | 4,155 | 76.52% | 0 (0.00%) | `[-0.51746, +0.27386]` |
-| `HSPA5` | `-0.03846` | 3,328 | 61.29% | 0 (0.00%) | `[-0.45353, +0.58777]` |
-| `STAT1` | `-0.01018` | 3,146 | 57.94% | 0 (0.00%) | `[-0.32496, +0.94695]` |
-| `HLA-A` | `+0.00862` | 2,728 | 50.24% | 0 (0.00%) | `[-0.25465, +0.51713]` |
-| `HLA-C` | `-0.00138` | 2,360 | 43.46% | 0 (0.00%) | `[-0.28961, +0.62544]` |
-| `HLA-B` | `-0.01607` | 2,175 | 40.06% | 0 (0.00%) | `[-0.34014, +0.73300]` |
+| `IRF1` | `+0.00225` | 4,336 | 79.85% | 86 (1.58%) | `[-0.36781, +0.39057]` |
+| `MYC` | `+0.00039` | 4,153 | 76.48% | 399 (7.35%) | `[-0.46788, +0.24663]` |
+| `HSPA5` | `-0.03846` | 3,331 | 61.34% | 730 (13.44%) | `[-0.59984, +0.33507]` |
+| `STAT1` | `-0.01019` | 3,142 | 57.86% | 631 (11.62%) | `[-0.56341, +0.43603]` |
+| `HLA-A` | `+0.00862` | 2,725 | 50.18% | 34 (0.63%) | `[-0.18747, +0.47140]` |
+| `HLA-C` | `-0.00138` | 2,364 | 43.54% | 1,292 (23.79%) | `[-0.40674, +0.39376]` |
+| `HLA-B` | `-0.01607` | 2,176 | 40.07% | 337 (6.21%) | `[-0.58656, +0.40317]` |
 | `B2M` | `+0.05768` | **1,328** | **24.46%** | 0 (0.00%) | `[-0.49807, +0.47905]` |
-| `PPP1R15A` | `+0.14424` | 443 | 8.16% | 0 (0.00%) | `[-0.39109, +1.01918]` |
+| `PPP1R15A` | `+0.14423` | 444 | 8.18% | 0 (0.00%) | `[+0.00243, +0.55781]` |
 
 - `CD274` is completely inert in **`5,233 / 5,430` (`96.37%`)** generations (`5,143` exact `0.00119` fallback + `90` exact zero-clamped; only `197 / 5,430 = 3.63%` non-inert), whereas experimental `Tahoe-100M` `CD274` `log2FoldChange` spans **`[-3.4814, +3.8568]`**.
 
@@ -104,9 +104,9 @@ To avoid seed-level pseudoreplication, paired comparisons average the `3` seeds 
 | `LOX-IMVI` | `Combo_Trametinib+IFNG` | `+0.2734` | `+0.2168` | `-0.0565` | `-1.417` / `0.1901` | `22/30` (73.3%) | `+0.2956` (`n=8`) |
 | `COLO 205` | `Combo_Binimetinib+IFNG` | `+0.4232` | `+0.3971` | `-0.0261` | `-0.281` / `0.7849` | `19/30` (63.3%) | `+0.6348` (`n=11`) |
 | `COLO 205` | `IFNG_alone` | `+0.1663` | `+0.2191` | `+0.0528` | `+1.300` / `0.2259` | `17/30` (56.7%) | `+0.0016` (`n=13`) |
-| `HT-29` | `IFNG_alone` | `+0.1521` | `+0.1808` | `+0.0287` | `+0.645` / `0.5350` | `26/30` (86.7%) | `+0.1805` (`n=4`) |
+| `HT-29` | `IFNG_alone` | `+0.1521` | `+0.1808` | `+0.0287` | `+0.645` / `0.5350` | `25/30` (83.3%) | `+0.1805` (`n=5`) |
 | `Hs 766T` | `IFNG_alone` | `+0.1171` | `+0.1605` | `+0.0434` | `+0.871` / `0.4066` | `30/30` (100.0%) | `None` (`n=0`) |
-| `LOX-IMVI` | `IFNG_alone` | `+0.0560` | `+0.0668` | `+0.0108` | `+0.465` / `0.6533` | `25/30` (83.3%) | `-0.0629` (`n=5`) |
+| `LOX-IMVI` | `IFNG_alone` | `+0.0560` | `+0.0668` | `+0.0108` | `+0.465` / `0.6533` | `26/30` (86.7%) | `-0.0629` (`n=4`) |
 
 Expanding the token cap alone collapsed previously high-scoring arms on identical inputs (`Hs 766T Combo`: `90.2%` drop, `p < 1e-6`; `HT-29 Combo`: `51.5%` drop, `p = 0.0015`), proving that truncated 4,096-token outputs are cap-confounded artifacts.
 
@@ -131,6 +131,7 @@ Across `360` `tahoe` Part 1 runs (`5` sampling regimes × `4` arms), applying `r
 - **Split by `rp`:** Under the `rp = 1.00` baseline (`R0`), **`50 / 80` (`62.5%`)** runs hit exact `n_raw_up = 1024, n_raw_down = 1024` (`2,048` signed gene pairs = `4,096` tokens). Across `rp > 1.0` regimes (`R1`–`R4`), **`222 / 280` (`79.3%`)** hit exact `1024/1024` (`272 / 360 = 75.6%` pooled across all 5 regimes).
 - **EOS suppression vs. tight cycling:** `tail_samples` and per-regime diagnostics show **`80.2%–84.5%` unique genes** (`rp = 1.10` actually had *lower* duplicate tokens at `16.12%` than `rp = 1.00` at `17.77%`), indicating EOS suppression / non-terminating alternating `+GENE / -GENE` generation to the `4,096`-token cap rather than a tight 2-gene repeating cycle.
 - On `COLO 205 + Afatinib 0.5 µM`, adding `rp = 1.05` quadrupled truncation (`20.0% -> 80.0%`) and more than doubled duplicate tokens (`11.18% -> 23.83%`).
+- **Asymmetric `+`-only sign collapse (`tahoe_r13_decoding_ablation.json`):** Echoing HF Discussion `#23` (`T = 0.7` follow-ups), `tail_samples` show `+`-only tails (`R0_T0.7_rp1.00|COLO205|Afatinib_0.5uM` ending `+31/-0`; `R0_T0.7_rp1.00|COLO205|Combo_Binimetinib+IFNG` ending `+29/-0`), `part1_records` include `5 / 360` pure `n_raw_down = 0` runs in `R1`/`R2` `Hs 766T Combo`, and `part2_records` (`dong`) include `7 / 100` `n_raw_down = 0` runs.
 
 ### 3.2 Strictly Scoped First-Occurrence Deduplication Takeaway (`1` Drug × `1` Cell Line × `11` Genes)
 

@@ -151,7 +151,7 @@ This code directly explains three structural failure modes analyzed in [`DIAGNOS
 
 ## 3. Verbatim Prompt Templates
 
-All regimes share the exact Gemma 4 turn wrapper and `google/cellgemma-e4b` preamble (tokenized with `add_special_tokens=False`):
+All regimes share the exact Gemma 4 turn wrapper and `google/cellgemma-e4b` preamble (tokenized with `add_special_tokens=False` in the `transformers` `K562` runner; see §2.1 & §5.2 for raw-string `vLLM` tokenization):
 
 ```text
 <bos><|turn>user
