@@ -225,7 +225,9 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
     total_skipped = 0
     skipped_in_untreated = 0
     total_tumor_turns = 0
+    total_tumor_executed = 0
     cd274_gate_fires = 0
+    cd274_gate_fires_executed = 0
 
     for ver, fname in rollout_files:
         d = json.loads((runs_dir / fname).read_text(encoding="utf-8"))
@@ -238,6 +240,7 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
         tcell_trunc = 0
         ver_skipped = 0
         ver_cd274_ge_005 = 0
+        ver_cd274_ge_005_exec = 0
         tumor_toks = []
         tcell_toks = []
 
@@ -251,13 +254,18 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
                 total_tumor_turns += 1
 
                 cd274_val = float(tu.get("tracked_lfc", {}).get("CD274", 0.0))
-                if cd274_val >= 0.05:
+                fired = cd274_val >= 0.05
+                if fired:
                     ver_cd274_ge_005 += 1
                     cd274_gate_fires += 1
 
                 if tu.get("gen_tokens", 0) > 0:
                     tumor_exec += 1
+                    total_tumor_executed += 1
                     tumor_toks.append(int(tu["gen_tokens"]))
+                    if fired:
+                        ver_cd274_ge_005_exec += 1
+                        cd274_gate_fires_executed += 1
                     if tu.get("truncated"):
                         tumor_trunc += 1
                 else:
@@ -295,6 +303,8 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
             "tcell_max_tokens": max(tcell_toks) if tcell_toks else 0,
             "cd274_gate_ge_0p05_count": ver_cd274_ge_005,
             "cd274_gate_ge_0p05_pct": round(100.0 * ver_cd274_ge_005 / max(1, tumor_turns), 2),
+            "cd274_gate_ge_0p05_executed_count": ver_cd274_ge_005_exec,
+            "cd274_gate_ge_0p05_pct_of_executed": round(100.0 * ver_cd274_ge_005_exec / max(1, tumor_exec), 2),
         })
 
     # Rollout v4 cross-line non-replication audit (df=4 paired on pair_idx vs matched Untreated)
@@ -382,8 +392,11 @@ def run_ood_composition_audit(repo_root: Path) -> dict[str, Any]:
             "total_skipped_zero_token_turns": total_skipped,
             "skipped_in_untreated_arms": skipped_in_untreated,
             "total_tumor_turns": total_tumor_turns,
+            "total_tumor_executed_turns": total_tumor_executed,
             "cd274_gate_fires_count": cd274_gate_fires,
             "cd274_gate_fires_pct": round(100.0 * cd274_gate_fires / max(1, total_tumor_turns), 2),
+            "cd274_gate_fires_executed_count": cd274_gate_fires_executed,
+            "cd274_gate_fires_pct_of_executed": round(100.0 * cd274_gate_fires_executed / max(1, total_tumor_executed), 2),
             "template_violation_note": "Turns 2-3 feed predicted states with 'Source == Mean Global prediction', outside CellGemma's single-turn experimental prompt distribution.",
             "by_version": rollout_versions,
             "v4_pb20_paired_turn3_audit": {

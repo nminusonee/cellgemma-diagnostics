@@ -127,7 +127,13 @@ class TestRecomputation(unittest.TestCase):
         self.assertAlmostEqual(ht29_combo["probe_score_p"], 0.001473, places=5)
 
         r13 = dec["r13_decoding_and_dedup_ablation"]
-        self.assertEqual(r13["exact_1024_1024_alternating_loop_count"], 272)
+        self.assertEqual(r13["exact_1024_1024_all_regimes_count"], 272)
+        self.assertEqual(r13["rp_1_exact_1024_1024_count"], 50)
+        self.assertEqual(r13["rp_1_total"], 80)
+        self.assertAlmostEqual(r13["rp_1_exact_1024_1024_pct"], 62.5, places=1)
+        self.assertEqual(r13["rp_gt_1_exact_1024_1024_count"], 222)
+        self.assertEqual(r13["rp_gt_1_total"], 280)
+        self.assertAlmostEqual(r13["rp_gt_1_exact_1024_1024_pct"], 79.3, places=1)
         scope = r13["dedup_accuracy_scope"]
         self.assertEqual(scope["n_drugs"], 1)
         self.assertEqual(scope["n_lines"], 1)
@@ -171,12 +177,13 @@ class TestRecomputation(unittest.TestCase):
             self.assertIn("mean_eff_exh_ratio", arm)
             self.assertIn("ratio_of_means_eff_to_exh", arm)
 
-        v4 = next(
-            v for v in self.fresh["ood_composition"]["rollout_structural_audit"]["by_version"]
-            if v["version"] == "v4_pb20"
-        )
+        ro = self.fresh["ood_composition"]["rollout_structural_audit"]
+        self.assertEqual(ro["total_tumor_executed_turns"], 671)
+        self.assertEqual(ro["cd274_gate_fires_executed_count"], 13)
+        v4 = next(v for v in ro["by_version"] if v["version"] == "v4_pb20")
         self.assertAlmostEqual(v4["tumor_trunc_pct_of_executed"], 68.26, places=2)
         self.assertAlmostEqual(v4["tumor_trunc_pct_of_scheduled"], 63.33, places=2)
+        self.assertAlmostEqual(v4["cd274_gate_ge_0p05_pct_of_executed"], 3.59, places=2)
 
     def test_input_ood_and_pseudoreplication_invariants(self) -> None:
         io = self.fresh["input_ood"]

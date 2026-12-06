@@ -16,9 +16,12 @@ Engineering checklist derived strictly from raw diagnostic audits (`results/diag
 
 ## 2. Sampling Parameters & Duplicate-Token Handling
 
-- **Keep `repetition_penalty = 1.0` for signed gene-token grammars (`+GENE` / `-GENE`).**
-  - In Round 13 (`360` `tahoe` + `100` `dong` runs), `repetition_penalty = 1.05` or `1.10` penalized previously emitted tokens and trapped generation in exact alternating `+GENE -GENE` loops (`n_raw_up = 1024, n_raw_down = 1024` in `272 / 360` Part 1 runs), quadrupling `COLO 205 + Afatinib` truncation (`20.0% -> 80.0%`) and doubling duplicate-token rate (`11.18% -> 23.83%`).
-  - Lowering temperature (`T = 0.3`, `T = 0.0`) under `rp = 1.05` did not break the loop (`86.2%` and `77.5%` Part 1 truncation) and induced severe regime instability on `dong` (`Ipatasertib` `eff/exh` ratio swung `1.414` under `R1` to `0.390` under `R3`).
+- **Keep `repetition_penalty = 1.0`, pass `top_k = 64, top_p = 0.95` (matching `generation_config.json`), and avoid double-`<bos>` tokenization in `vLLM`.**
+  - In Round 13 (`360` `tahoe` + `100` `dong` runs), `repetition_penalty = 1.05` or `1.10` aggravated EOS suppression / non-terminating alternating `+GENE / -GENE` generation to the `4,096`-token cap (`~80%–84%` unique genes): **`222 / 280` (`79.3%`)** under `rp > 1.0` vs. **`50 / 80` (`62.5%`)** under `rp = 1.00`, quadrupling `COLO 205 + Afatinib` truncation (`20.0% -> 80.0%`) and doubling duplicate-token rate (`11.18% -> 23.83%`).
+  - Lowering temperature (`T = 0.3`, `T = 0.0`) under `rp = 1.05` did not restore EOS termination (`86.2%` and `77.5%` Part 1 truncation) and induced severe regime instability on `dong` (`Ipatasertib` `eff/exh` ratio swung `1.414` under `R1` to `0.390` under `R3`).
+  - Pass pre-tokenized `TokensPrompt` with `add_special_tokens=False` (rather than raw strings beginning with literal `<bos>`) and match `generation_config.json` (`top_k = 64, top_p = 0.95`).
+- **Always canonicalize small-molecule inputs to RDKit lowercase aromatic SMILES (`c1ccccc1`), not PubChem uppercase Kekulé SMILES (`C1=CC=CC=C1`).**
+  - `google/cellgemma-e4b` is strictly SMILES-grounded (HF Discussions `#5`, `#9`); PubChem Kekulé SMILES strongly degrades Stage-1 `tahoe` predictions relative to RDKit aromatic SMILES. Also avoid prepending duplicate gene symbols (`IFNG: `) to `kg_sentences` entries that already start with `IFNG\n`.
 - **Log duplicate-token rate, sign-conflict gene count, and raw vs. first-occurrence deduplicated decoder outputs—but do NOT deploy first-occurrence deduplication as an unverified global fix.**
   - Round 13's deduplication accuracy check covers **only `1` drug × `1` cell line × `11` genes (`COLO 205 + Afatinib 0.5 µM`, potentially in-corpus)**.
   - Within that narrow benchmark, first-occurrence deduplication improved Pearson `r` in `4 / 5` regimes (`R0: +0.7518 -> +0.8639`, `R1: +0.7366 -> +0.8238`, `R3: +0.7027 -> +0.7509`, `R4: +0.6103 -> +0.6931`) while slightly regressing `R2` (`+0.7400 -> +0.7371`, Spearman `rho: +0.7000 -> +0.6545`).

@@ -59,10 +59,15 @@ class TestScopeHygiene(unittest.TestCase):
         self.assertIn("1` drug", report_md)
         self.assertIn("1` cell line", report_md)
         self.assertIn("11` genes", report_md)
-        # 4. Provenance doc exists and is linked from README & DIAGNOSTICS_REPORT
-        self.assertTrue((REPO_ROOT / "docs" / "inference_provenance.md").is_file())
+        # 4. Provenance doc exists, is linked from README & DIAGNOSTICS_REPORT, and discloses known confounds
+        prov_path = REPO_ROOT / "docs" / "inference_provenance.md"
+        self.assertTrue(prov_path.is_file())
         self.assertIn("inference_provenance.md", readme_md)
         self.assertIn("inference_provenance.md", report_md)
+        prov_md = prov_path.read_text(encoding="utf-8")
+        self.assertIn("Known Harness Deviations & Confounds", prov_md)
+        self.assertIn("Kekulé", prov_md)
+        self.assertIn("Kekulé", report_md)
 
 
 if __name__ == "__main__":

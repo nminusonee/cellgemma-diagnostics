@@ -105,6 +105,7 @@ This code directly explains three structural failure modes analyzed in [`DIAGNOS
       repetition_penalty=rep_penalty,    # omitted (=1.0) in R01-R12; R13 swept 1.00, 1.05, 1.10
   )
   ```
+  - **Tokenization & sampling defaults note:** All `vLLM` runners passed raw prompt strings starting with literal `<bos><|turn>user\n...` directly to `llm.generate(prompts, sampling_params)` (not `TokensPrompt` with `add_special_tokens=False`), and omitted `top_k` / `top_p` (so `vLLM` defaulted to `top_k = -1, top_p = 1.0` rather than `google/cellgemma-e4b`'s `generation_config.json` defaults of `top_k = 64, top_p = 0.95`; see Section 5).
 - **Truncation check evolution:**
   - `R01`–`R08` & `rollout_v1`–`v3`: `truncated = (gen_tokens >= max_new_tokens)` (did **not** inspect `finish_reason`, causing silent undercounting under `max_model_len = 8192`).
   - `R09`–`R13`, `dong` Direct OOD, & `rollout_v4`: `truncated = (comp.finish_reason == "length") or (gen_tokens >= max_new_tokens)`.
@@ -189,7 +190,7 @@ Concentration: 0.5 uM
 IFNG: {kg_sentences["IFNG"]}
 ```
 
-For `IFNG_alone` arms, only the `IFNG: {kg_sentences["IFNG"]}` block is included. Multi-drug arms in `R02` join two `Drug name / Drug SMILES / Concentration` blocks with `\n\n`.
+For `IFNG_alone` arms, only the `IFNG: {kg_sentences["IFNG"]}` block is included. Multi-drug arms in `R02` join two `Drug name / Drug SMILES / Concentration` blocks with `\n\n`. *(Note: `kg_sentences["IFNG"]` already begins with `IFNG\n`, so `f"{gu}: {kg[gu]}"` produced a duplicated `IFNG: IFNG\n...` prefix; see Section 5.3.)*
 
 ### 3.3 `k562` Single / Double / Triple Knockdown Prompts (`R01`–`R07`)
 
@@ -253,3 +254,25 @@ Each trajectory runs `3` alternating tumor (`tahoe` decoder) and T-cell (`dong` 
 | `rollout_v1` | `tahoe` + `dong` | PB20 + SC / PB15 | vLLM `8192` | `4096` (tu), `2048` (tc) | `0.7` / `1.0` | `101..106 + turn*1000/2000` | `gen_tokens >= cap` |
 | `rollout_v2`–`v3` | `tahoe` + `dong` | PB20 + SC / PB15 | vLLM `8192` | `4096` | `0.7` / `1.0` | `seed + turn*1000/2000` | `gen_tokens >= cap` *(bug)* |
 | `rollout_v4_pb20` | `tahoe` + `dong` | PB20 (`1543.0`) + PB15 (`5000.0`) | vLLM `12288` | `4096` | `0.7` / `1.0` | `seed + turn*1000/2000` | `finish_reason == "length"` |
+
+---
+
+## 5. Known Harness Deviations & Confounds
+
+Cross-checking the raw runner scripts against the `google/cellgemma-e4b` model card, `generation_config.json`, HuggingFace Space `engine.py`, and HuggingFace Community Discussions (`#5`, `#8`, `#9`, `#23`, `#26`) identifies four harness deviations that affect how specific diagnostic findings should be interpreted:
+
+1. **PubChem Uppercase Kekulé SMILES vs. RDKit Canonical Lowercase Aromatic SMILES (HF Discussions `#9`, `#5`):**
+   - All `tahoe`, `dong`, and `rollout` small-molecule runs in `data/raw/runs/` passed PubChem uppercase Kekulé SMILES (e.g., `Panobinostat`: `CC1=C(C2=CC=CC=C2N1)CCNCC3=CC=C(C=C3)C=CC(=O)NO`) rather than RDKit canonical lowercase aromatic SMILES (`Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1`, used in the model card example and HF Space `engine.py`).
+   - HF Discussion `#9` demonstrated that Kekulé SMILES strongly degrades Stage-1 `tahoe` predictions relative to RDKit aromatic SMILES, and HF Discussion `#5` showed `google/cellgemma-e4b` is strictly SMILES-grounded (no drug-name shortcut).
+   - **Impact:** While `ExpressionDecoder`'s `mean_delta_global` fallback mechanism is architectural, the observed `tahoe` across-drug ranking collapse (`A549` PB20 `n = 16`, `COLO 205` SC `n = 11`) and `Tofacitinib` / `Encorafenib` sign inversions are **confounded by PubChem Kekulé SMILES** and require re-validation under RDKit canonical aromatic SMILES before attributing them solely to model weights.
+
+2. **`vLLM` Sampling Defaults vs. `generation_config.json` & Raw-String `<bos>` Tokenization:**
+   - `google/cellgemma-e4b`'s `generation_config.json` specifies `top_k = 64, top_p = 0.95`. Every `vLLM` runner passed `SamplingParams(temperature=0.7, ...)` without setting `top_k` or `top_p`, which defaults in `vLLM` to `top_k = -1, top_p = 1.0` (untruncated sampling across the 282K vocabulary).
+   - Every `vLLM` runner also passed raw prompt strings beginning with literal `<bos><|turn>user\n...` directly to `llm.generate(prompts, sampling_params)` rather than pre-tokenized `TokensPrompt` with `add_special_tokens=False`; under `vLLM`'s default tokenization this can prepend a duplicate `<bos>` token. Both deviations may contribute to Stage-1 runaway generation rates in `vLLM` rounds.
+
+3. **Duplicated Cytokine Prefix in `Drug + IFNG` and `dong` Prompts:**
+   - `_format_pert()` formatted cytokine blocks as `f"{gu}: {kg[gu]}"` (e.g., `IFNG: {kg_sentences["IFNG"]}`), prepending `IFNG: ` to a `kg_sentences` string that already begins with `IFNG\n` (likewise for `TNF`, `IL2`, etc.).
+
+4. **`R12` Prompt Scope & `K562` Quantization / Length-Feature Context (HF Space `engine.py`, Discussion `#26`):**
+   - All `240` runs in `tahoe_r12_8192tok_audit.json` are out-of-distribution `IFNG_alone` or `Combo_*+IFNG` prompts on the `tahoe` decoder (zero single-drug `tahoe` prompts were included in `R12`).
+   - All `280` `K562` runs (`R01`–`R07`) were executed under `4-bit NF4` quantization (`bitsandbytes`) at `max_new_tokens = 512` (`R01`–`R06`) and `1,536` (`R07`) rather than full `bfloat16` at `8,192` tokens. Note that HuggingFace Space `engine.py` explicitly clamps decoder length features with `max(len, 550)` (and HF Discussion `#26` discusses truncated list-length sensitivity), corroborating the architectural `[is_up, rank, len(up), len(down)]` confound documented in Section 5 of [`DIAGNOSTICS_REPORT.md`](../DIAGNOSTICS_REPORT.md).

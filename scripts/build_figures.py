@@ -259,23 +259,23 @@ def build_fig3(report: dict[str, Any], out_dir: Path) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(17.0, 5.2))
     fig.subplots_adjust(wspace=0.33)
 
-    # Panel A: Regime-level truncation & exact 1024/1024 alternating loop rate (3-line clean x-labels)
+    # Panel A: Regime-level truncation & exact 1024/1024 non-terminating rate (3-line clean x-labels)
     ax = axes[0]
     _style_ax(ax)
     regs = r13["regime_summary"]
     names = [f"{r['regime'].split('_')[0]}\nT={r['temperature']:.1f}\nrp={r['repetition_penalty']:.2f}" for r in regs]
     trunc = [r["truncation_pct"] for r in regs]
-    loop_pct = [100.0 * r["exact_1024_1024_loop_count"] / r["n_obs"] for r in regs]
+    nonterm_pct = [100.0 * r["exact_1024_1024_non_terminating_count"] / r["n_obs"] for r in regs]
     x = np.arange(len(regs))
     w = 0.36
     ax.bar(x - w / 2, trunc, w, color=C_RED, label="Truncated at 4096 (%)")
-    ax.bar(x + w / 2, loop_pct, w, color=C_PURPLE, label="Exact 1024/1024 +/- loop (%)")
+    ax.bar(x + w / 2, nonterm_pct, w, color=C_PURPLE, label="Exact 1024/1024 non-terminating (%)")
     ax.set_xticks(x)
     ax.set_xticklabels(names, fontsize=8.2)
     ax.set_ylim(0, 108)
     ax.set_ylabel("Percentage of Part 1 Runs (%)", fontsize=9.5)
-    ax.set_title("A. repetition_penalty > 1.0 Worsens Runaway\n(Exact Alternating +GENE/-GENE Trap)", fontsize=10.5, fontweight="bold")
-    ax.legend(loc="lower right", fontsize=8)
+    ax.set_title("A. rp > 1.0 Aggravates EOS Suppression\n(79.3% at rp>1.0 vs 62.5% at rp=1.0)", fontsize=10.2, fontweight="bold")
+    ax.legend(loc="lower right", fontsize=7.6)
 
     # Panel B: Scoped dedup accuracy (1 drug x 1 line x 11 genes: COLO205 + Afatinib 0.5 uM)
     ax = axes[1]
@@ -528,12 +528,12 @@ def build_fig6(report: dict[str, Any], out_dir: Path) -> None:
     v_labs = [v["version"] for v in vers]
     tu_tr = [v["tumor_trunc_pct_of_executed"] for v in vers]
     tc_tr = [v["tcell_trunc_pct_of_executed"] for v in vers]
-    gate = [v["cd274_gate_ge_0p05_pct"] for v in vers]
+    gate = [v["cd274_gate_ge_0p05_pct_of_executed"] for v in vers]
     x = np.arange(len(vers))
     w = 0.27
     ax.bar(x - w, tu_tr, w, color=C_BLUE, label="Tumor trunc (% executed)")
     ax.bar(x, tc_tr, w, color=C_RED, label="T-cell trunc (% executed)")
-    ax.bar(x + w, gate, w, color=C_TEAL, label="CD274 >= 0.05 gate (%)")
+    ax.bar(x + w, gate, w, color=C_TEAL, label="CD274 >= 0.05 gate (% executed)")
     ax.annotate(
         "v3 silent\n8192 bug",
         xy=(2, 2.5),
@@ -547,8 +547,8 @@ def build_fig6(report: dict[str, Any], out_dir: Path) -> None:
     ax.set_xticklabels(v_labs, fontsize=9)
     ax.set_ylim(0, 105)
     ax.set_ylabel("Percentage of Executed Turns (%)", fontsize=9.5)
-    ax.set_title("C. Multi-Turn Rollouts (v1-v4, 720 Tumor Slots)\nCD274 Gate Fires 1.9%; v4 0/4 Sig (df=4)", fontsize=9.8, fontweight="bold")
-    ax.legend(loc="upper left", fontsize=7.6)
+    ax.set_title("C. Multi-Turn Rollouts (v1-v4, 671 Exec Tumor Turns)\nCD274 Gate Fires 1.9%; v4 0/4 Sig (df=4)", fontsize=9.6, fontweight="bold")
+    ax.legend(loc="upper left", fontsize=7.4)
 
     fig.suptitle(
         "Double-OOD Composition, Cross-Decoder Instability (dong), and Autoregressive Rollout Flaws",

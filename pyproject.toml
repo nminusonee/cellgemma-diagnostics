@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cellgemma-diagnostics"
-version = "0.1.0"
+version = "0.1.1"
 description = "Reproducible, zero-GPU failure-mode diagnostics for google/cellgemma-e4b expression decoders recomputed directly from raw execution logs."
 readme = "README.md"
 license = { file = "LICENSE.md" }

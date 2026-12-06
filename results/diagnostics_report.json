@@ -2753,7 +2753,8 @@
         "regimes_improved": 4,
         "regimes_tested": 5
       },
-      "exact_1024_1024_alternating_loop_count": 272,
+      "exact_1024_1024_all_regimes_count": 272,
+      "exact_1024_1024_all_regimes_pct": 75.6,
       "exact_1024_1024_by_regime": {
         "R0_T0.7_rp1.00": 50,
         "R1_T0.7_rp1.05": 63,
@@ -3229,10 +3230,11 @@
       ],
       "regime_summary": [
         {
-          "exact_1024_1024_loop_count": 50,
+          "exact_1024_1024_non_terminating_count": 50,
           "mean_dup_tok_pct": 17.77,
           "mean_gen_tokens": 3125.1,
           "mean_sign_conflict_genes": 0.8,
+          "mean_unique_gene_pct": 82.23,
           "n_obs": 80,
           "regime": "R0_T0.7_rp1.00",
           "repetition_penalty": 1.0,
@@ -3240,10 +3242,11 @@
           "truncation_pct": 63.8
         },
         {
-          "exact_1024_1024_loop_count": 63,
+          "exact_1024_1024_non_terminating_count": 63,
           "mean_dup_tok_pct": 19.78,
           "mean_gen_tokens": 3790.1,
           "mean_sign_conflict_genes": 1.1,
+          "mean_unique_gene_pct": 80.22,
           "n_obs": 80,
           "regime": "R1_T0.7_rp1.05",
           "repetition_penalty": 1.05,
@@ -3251,10 +3254,11 @@
           "truncation_pct": 87.5
         },
         {
-          "exact_1024_1024_loop_count": 64,
+          "exact_1024_1024_non_terminating_count": 64,
           "mean_dup_tok_pct": 16.12,
           "mean_gen_tokens": 3776.3,
           "mean_sign_conflict_genes": 1.0,
+          "mean_unique_gene_pct": 83.88,
           "n_obs": 80,
           "regime": "R2_T0.7_rp1.10",
           "repetition_penalty": 1.1,
@@ -3262,10 +3266,11 @@
           "truncation_pct": 87.5
         },
         {
-          "exact_1024_1024_loop_count": 66,
+          "exact_1024_1024_non_terminating_count": 66,
           "mean_dup_tok_pct": 17.69,
           "mean_gen_tokens": 3828.7,
           "mean_sign_conflict_genes": 0.8,
+          "mean_unique_gene_pct": 82.31,
           "n_obs": 80,
           "regime": "R3_T0.3_rp1.05",
           "repetition_penalty": 1.05,
@@ -3273,17 +3278,24 @@
           "truncation_pct": 86.2
         },
         {
-          "exact_1024_1024_loop_count": 29,
+          "exact_1024_1024_non_terminating_count": 29,
           "mean_dup_tok_pct": 15.5,
           "mean_gen_tokens": 3632.5,
           "mean_sign_conflict_genes": 0.8,
+          "mean_unique_gene_pct": 84.5,
           "n_obs": 40,
           "regime": "R4_T0.0_rp1.05",
           "repetition_penalty": 1.05,
           "temperature": 0.0,
           "truncation_pct": 77.5
         }
-      ]
+      ],
+      "rp_1_exact_1024_1024_count": 50,
+      "rp_1_exact_1024_1024_pct": 62.5,
+      "rp_1_total": 80,
+      "rp_gt_1_exact_1024_1024_count": 222,
+      "rp_gt_1_exact_1024_1024_pct": 79.3,
+      "rp_gt_1_total": 280
     },
     "silent_truncation_bug_highlights": {
       "R03_ge_3000_tok_count": 309,
@@ -4561,7 +4573,9 @@
       "by_version": [
         {
           "cd274_gate_ge_0p05_count": 2,
+          "cd274_gate_ge_0p05_executed_count": 2,
           "cd274_gate_ge_0p05_pct": 1.11,
+          "cd274_gate_ge_0p05_pct_of_executed": 1.27,
           "executed_generations": 338,
           "n_trajectories": 60,
           "scheduled_slots": 360,
@@ -4580,7 +4594,9 @@
         },
         {
           "cd274_gate_ge_0p05_count": 3,
+          "cd274_gate_ge_0p05_executed_count": 3,
           "cd274_gate_ge_0p05_pct": 1.67,
+          "cd274_gate_ge_0p05_pct_of_executed": 1.75,
           "executed_generations": 351,
           "n_trajectories": 60,
           "scheduled_slots": 360,
@@ -4599,7 +4615,9 @@
         },
         {
           "cd274_gate_ge_0p05_count": 3,
+          "cd274_gate_ge_0p05_executed_count": 2,
           "cd274_gate_ge_0p05_pct": 1.67,
+          "cd274_gate_ge_0p05_pct_of_executed": 1.14,
           "executed_generations": 355,
           "n_trajectories": 60,
           "scheduled_slots": 360,
@@ -4618,7 +4636,9 @@
         },
         {
           "cd274_gate_ge_0p05_count": 6,
+          "cd274_gate_ge_0p05_executed_count": 6,
           "cd274_gate_ge_0p05_pct": 3.33,
+          "cd274_gate_ge_0p05_pct_of_executed": 3.59,
           "executed_generations": 347,
           "n_trajectories": 60,
           "scheduled_slots": 360,
@@ -4637,10 +4657,13 @@
         }
       ],
       "cd274_gate_fires_count": 14,
+      "cd274_gate_fires_executed_count": 13,
       "cd274_gate_fires_pct": 1.94,
+      "cd274_gate_fires_pct_of_executed": 1.94,
       "skipped_in_untreated_arms": 49,
       "template_violation_note": "Turns 2-3 feed predicted states with 'Source == Mean Global prediction', outside CellGemma's single-turn experimental prompt distribution.",
       "total_skipped_zero_token_turns": 49,
+      "total_tumor_executed_turns": 671,
       "total_tumor_turns": 720,
       "v4_pb20_paired_turn3_audit": {
         "arms": [

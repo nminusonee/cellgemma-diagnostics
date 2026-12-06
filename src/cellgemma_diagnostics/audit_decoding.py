@@ -198,12 +198,25 @@ def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
     r13_afatinib_accuracy: list[dict[str, Any]] = []
     r13_r0_ppp1r15a_shift: list[dict[str, Any]] = []
 
-    exact_1024_loop_count = 0
+    exact_1024_count = 0
     exact_1024_by_regime: dict[str, int] = defaultdict(int)
+    rp1_total = 0
+    rp1_exact_1024 = 0
+    rp_gt_1_total = 0
+    rp_gt_1_exact_1024 = 0
     for r in p1:
         diag = r["diag"]
-        if diag["n_raw_up"] == 1024 and diag["n_raw_down"] == 1024:
-            exact_1024_loop_count += 1
+        is_1024 = diag["n_raw_up"] == 1024 and diag["n_raw_down"] == 1024
+        if float(r["repetition_penalty"]) == 1.0:
+            rp1_total += 1
+            if is_1024:
+                rp1_exact_1024 += 1
+        else:
+            rp_gt_1_total += 1
+            if is_1024:
+                rp_gt_1_exact_1024 += 1
+        if is_1024:
+            exact_1024_count += 1
             exact_1024_by_regime[r["regime"]] += 1
 
     for (regime, line, label), recs in sorted(p1_groups.items()):
@@ -284,6 +297,12 @@ def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
         p1_by_regime[r["regime"]].append(r)
     r13_regime_summary = []
     for reg, recs in sorted(p1_by_regime.items()):
+        uniq_pct = float(
+            np.mean([
+                100.0 * r["diag"]["n_unique_genes"] / max(1, r["diag"]["n_valid_gene_tokens"])
+                for r in recs
+            ])
+        )
         r13_regime_summary.append({
             "regime": reg,
             "temperature": recs[0]["temperature"],
@@ -292,8 +311,9 @@ def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
             "truncation_pct": round(100.0 * sum(1 for r in recs if r["truncated"]) / len(recs), 1),
             "mean_gen_tokens": round(float(np.mean([r["gen_tokens"] for r in recs])), 1),
             "mean_dup_tok_pct": round(float(np.mean([r["diag"]["duplicate_token_pct"] for r in recs])), 2),
+            "mean_unique_gene_pct": round(uniq_pct, 2),
             "mean_sign_conflict_genes": round(float(np.mean([r["diag"]["sign_conflict_genes"] for r in recs])), 1),
-            "exact_1024_1024_loop_count": exact_1024_by_regime.get(reg, 0),
+            "exact_1024_1024_non_terminating_count": exact_1024_by_regime.get(reg, 0),
         })
 
     return {
@@ -323,7 +343,14 @@ def run_decoding_audit(repo_root: Path) -> dict[str, Any]:
         },
         "r13_decoding_and_dedup_ablation": {
             "n_part1_records": len(p1),
-            "exact_1024_1024_alternating_loop_count": exact_1024_loop_count,
+            "exact_1024_1024_all_regimes_count": exact_1024_count,
+            "exact_1024_1024_all_regimes_pct": round(100.0 * exact_1024_count / len(p1), 1),
+            "rp_1_exact_1024_1024_count": rp1_exact_1024,
+            "rp_1_total": rp1_total,
+            "rp_1_exact_1024_1024_pct": round(100.0 * rp1_exact_1024 / max(1, rp1_total), 1),
+            "rp_gt_1_exact_1024_1024_count": rp_gt_1_exact_1024,
+            "rp_gt_1_total": rp_gt_1_total,
+            "rp_gt_1_exact_1024_1024_pct": round(100.0 * rp_gt_1_exact_1024 / max(1, rp_gt_1_total), 1),
             "exact_1024_1024_by_regime": dict(sorted(exact_1024_by_regime.items())),
             "regime_summary": r13_regime_summary,
             "per_arm_metrics": r13_part1_arms,
